@@ -4097,6 +4097,40 @@
 
     <!-- Main Content -->
     <main id="main-content">
+        <section id="journey-finder" class="journey-finder" aria-labelledby="journeyFinderTitle">
+            <div class="container">
+                <div class="journey-finder-intro">
+                    <p class="journey-finder-kicker">Start with your goal</p>
+                    <h2 id="journeyFinderTitle">Find guidance for your next step</h2>
+                    <p>Choose an area of support and a destination to explore the pathways listed in our directory.</p>
+                </div>
+                <form id="journeyFinderForm" class="journey-finder-form">
+                    <label class="journey-finder-field" for="journeyFinderPathway">
+                        <span>What do you need help with?</span>
+                        <select id="journeyFinderPathway" name="pathway">
+                            <option value="all">Any pathway</option>
+                            <option value="student">Study abroad</option>
+                            <option value="work">Work opportunities</option>
+                            <option value="tourist">Travel and visits</option>
+                            <option value="business">Business travel</option>
+                            <option value="residence">Residence options</option>
+                        </select>
+                    </label>
+                    <label class="journey-finder-field" for="journeyFinderCountry">
+                        <span>Which destination interests you?</span>
+                        <select id="journeyFinderCountry" name="country">
+                            <option value="">Any destination</option>
+                        </select>
+                    </label>
+                    <button class="journey-finder-submit" type="submit">
+                        <span>Explore options</span>
+                        <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                    </button>
+                    <p id="journeyFinderFeedback" class="journey-finder-feedback" role="status" aria-live="polite"></p>
+                </form>
+            </div>
+        </section>
+
         <!-- Stats Section -->
         <section class="stats professional-stats professional-home">
             <div class="container">

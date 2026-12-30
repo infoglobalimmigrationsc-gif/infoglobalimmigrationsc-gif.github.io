@@ -228,6 +228,51 @@
         container.append(tracker);
     }
 
+    function applyJourneyFinder() {
+        const form = document.getElementById('journeyFinderForm');
+        const countrySelect = document.getElementById('journeyFinderCountry');
+        const feedback = document.getElementById('journeyFinderFeedback');
+        if (!form || !countrySelect || !feedback) return;
+
+        countrySelect.replaceChildren(element('option', '', 'Any destination'));
+        countrySelect.firstElementChild.value = '';
+        (content.destinations.countries || []).forEach(country => {
+            const option = element('option', '', country.name);
+            option.value = country.name;
+            countrySelect.append(option);
+        });
+
+        if (form.dataset.initialized === 'true') return;
+        form.dataset.initialized = 'true';
+        form.addEventListener('submit', event => {
+            event.preventDefault();
+            const destinations = document.getElementById('destinations');
+            const search = destinations && destinations.querySelector('.professional-filters input[type="search"]');
+            const region = destinations && destinations.querySelector('.professional-filters select[aria-label="Filter by region"]');
+            const visa = destinations && destinations.querySelector('.professional-filters select[aria-label="Filter by visa type"]');
+            if (!search || !region || !visa) {
+                feedback.textContent = 'The destination directory is unavailable right now. Please try again later.';
+                return;
+            }
+
+            const pathway = document.getElementById('journeyFinderPathway').value;
+            search.value = countrySelect.value;
+            region.value = 'all';
+            visa.value = pathway;
+            search.dispatchEvent(new Event('input', { bubbles: true }));
+            region.dispatchEvent(new Event('change', { bubbles: true }));
+            visa.dispatchEvent(new Event('change', { bubbles: true }));
+
+            const pathwayLabel = document.getElementById('journeyFinderPathway').selectedOptions[0].textContent;
+            const countryLabel = countrySelect.value || 'all destinations';
+            feedback.textContent = `Showing ${pathwayLabel.toLowerCase()} guidance for ${countryLabel}.`;
+            destinations.scrollIntoView({
+                behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+            });
+            search.focus({ preventScroll: true });
+        });
+    }
+
     function checkApplicationStatus(applicationId, email, result, button) {
         result.className = 'professional-track-result is-error';
         result.textContent = 'Checking your application...';
@@ -669,7 +714,7 @@
     function reorderSections() {
         const main = document.querySelector('#main-content');
         if (!main) return;
-        const desired = ['.stats', '#about', '#destinations', '#services', '#application-portal', '.section.process', '#partners', '.section.testimonials', '#blog', '.section.founder', '.section.team', '#newsletter', '#report-fraud', '#contact'];
+        const desired = ['#journey-finder', '.stats', '#about', '#destinations', '#services', '#application-portal', '.section.process', '#partners', '.section.testimonials', '#blog', '.section.founder', '.section.team', '#newsletter', '#report-fraud', '#contact'];
         const sections = desired.map(selector => {
             const node = document.querySelector(selector);
             return node && (node.tagName === 'SECTION' || node.parentElement.tagName === 'SECTION' ? (node.tagName === 'SECTION' ? node : node.parentElement) : node);
@@ -685,6 +730,7 @@
         applyServices();
         applyPortal();
         applyDestinations();
+        applyJourneyFinder();
         applyPartners();
         applyProcessAndStories();
         applyFounderAndTeam();
