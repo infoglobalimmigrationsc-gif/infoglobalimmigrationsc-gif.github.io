@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Global Immigration SC - Trusted Visa & Study Abroad Consultants</title>
+    <noscript><style>#loading-screen { display: none !important; }</style></noscript>
     <meta name="description" content="Global Immigration SC provides expert visa consultation, study abroad programs, and immigration services. Get assistance with student visas, work permits, and relocation.">
     <meta name="keywords" content="immigration consultants, study abroad, visa assistance, work permits, student visa, relocation services, travel consultation">
     <meta name="author" content="Global Immigration SC">
@@ -13,32 +14,6 @@
 
     
 
-        <!-- ============ LOADING SCREEN SAFETY OVERRIDE ============ -->
-    <script>
-    // This runs immediately after anti-console security
-    // Force loading screen to hide if it's stuck
-    (function() {
-        // Use a more aggressive approach - hide after 3 seconds
-        setTimeout(function() {
-            try {
-                var ls = document.getElementById('loading-screen');
-                if (ls) {
-                    ls.style.opacity = '0';
-                    ls.style.pointerEvents = 'none';
-                    setTimeout(function() {
-                        if (ls) {
-                            ls.style.display = 'none';
-                            ls.style.visibility = 'hidden';
-                        }
-                    }, 300);
-                }
-            } catch(e) {
-                // ignore
-            }
-        }, 3000);
-    })();
-    </script>
-    
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
     <!-- Google Analytics -->
@@ -3734,68 +3709,15 @@
 })();
 </script>
     
-    <!-- ===== EMERGENCY LOADING SCREEN KILLER - FIXED ===== -->
-    <script>
-        // THIS MUST RUN BEFORE ANY OTHER SCRIPTS
-        // Force loading screen to disappear after 5 seconds max
-        setTimeout(function() {
-            try {
-                var ls = document.getElementById('loading-screen');
-                if (ls) {
-                    ls.style.opacity = '0';
-                    ls.style.pointerEvents = 'none';
-                    setTimeout(function() {
-                        if (ls) {
-                            ls.style.display = 'none';
-                            ls.style.visibility = 'hidden';
-                        }
-                    }, 300);
-                }
-            } catch(e) {
-                // Emergency fallback
-                var ls2 = document.getElementById('loading-screen');
-                if (ls2) {
-                    ls2.style.display = 'none';
-                }
-            }
-        }, 3000);
-        
-        // Also hide immediately on any click/touch
-        document.addEventListener('click', function() {
-            var ls = document.getElementById('loading-screen');
-            if (ls && ls.style.display !== 'none') {
-                ls.style.opacity = '0';
-                setTimeout(function() {
-                    ls.style.display = 'none';
-                }, 300);
-            }
-        }, { once: true, passive: true });
-        
-        // Also hide on DOM ready
-        document.addEventListener('DOMContentLoaded', function() {
-            setTimeout(function() {
-                var ls = document.getElementById('loading-screen');
-                if (ls && ls.style.display !== 'none') {
-                    ls.style.opacity = '0';
-                    setTimeout(function() {
-                        ls.style.display = 'none';
-                    }, 300);
-                }
-            }, 2000);
-        });
-    </script>
-    
-    <!-- Loading Screen with Animated World Map -->
+    <!-- World-map loading screen -->
     <div id="loading-screen" role="status" aria-live="polite" aria-label="Loading Global Immigration SC">
         <img class="loading-world-map" src="assets/world-map.svg" alt="" aria-hidden="true">
-        
-        <div class="loading-overlay"></div>
-        
+        <div class="loading-overlay" aria-hidden="true"></div>
         <div class="loading-content">
             <div class="loading-logo">
                 <picture>
                     <source srcset="GISC-LOGO.webp" type="image/webp">
-                    <source srcset="GISC-LOGO.png" type="image/png"> 
+                    <source srcset="GISC-LOGO.png" type="image/png">
                     <img src="GISC-LOGO.png" alt="Global Immigration SC Logo" onerror="this.onerror=null; this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';">
                 </picture>
                 <div id="logo-fallback" class="image-fallback" style="display: none;">
@@ -3803,18 +3725,45 @@
                     <p>Global Immigration SC</p>
                 </div>
             </div>
-            <p class="loading-kicker">YOUR JOURNEY STARTS HERE</p>
-            <h1 class="loading-text">Global Immigration SC</h1>
-            <p class="loading-subtitle">Trusted guidance for study, work and travel.</p>
-            <div class="loading-spinner-ring" aria-hidden="true">
-                <div class="ring"></div>
-                <div class="ring"></div>
-                <div class="ring"></div>
+            <div class="loading-copy">
+                <p class="loading-kicker">YOUR JOURNEY STARTS HERE</p>
+                <h1 class="loading-text">Global Immigration SC</h1>
+                <p class="loading-subtitle">Trusted guidance for study, work and travel.</p>
             </div>
-            <p class="loading-message">Preparing your journey<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span></p>
-            <div class="loading-progress" aria-hidden="true"><span></span></div>
+            <p class="loading-message"><span class="loading-status-dot" aria-hidden="true"></span>Preparing your journey<span class="loading-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
+            <div class="loading-progress" role="progressbar" aria-label="Loading the website" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Preparing your journey"><span></span></div>
         </div>
     </div>
+    <script>
+        (() => {
+            const loader = document.getElementById('loading-screen');
+            if (!loader) return;
+
+            const startedAt = performance.now();
+            const minimumVisibleTime = 900;
+            let finished = false;
+            let fallbackTimer;
+
+            function dismissLoader() {
+                if (finished) return;
+                finished = true;
+                clearTimeout(fallbackTimer);
+
+                const wait = Math.max(0, minimumVisibleTime - (performance.now() - startedAt));
+                setTimeout(() => {
+                    loader.classList.add('is-leaving');
+                    loader.setAttribute('aria-hidden', 'true');
+                }, wait);
+            }
+
+            fallbackTimer = setTimeout(dismissLoader, 4200);
+            if (document.readyState === 'complete') {
+                dismissLoader();
+            } else {
+                window.addEventListener('load', dismissLoader, { once: true });
+            }
+        })();
+    </script>
 
     <!-- Live Session Modal -->
     <div id="liveSessionModal" class="modal">
@@ -10843,53 +10792,6 @@ function clearFieldError(field) {
 
 
 
-                                    // Loading Screen - FIXED VERSION with error handling
-            function hideLoadingScreen() {
-                try {
-                    const loadingScreen = document.getElementById('loading-screen');
-                    if (loadingScreen) {
-                        loadingScreen.style.opacity = '0';
-                        loadingScreen.style.pointerEvents = 'none';
-                        setTimeout(function() {
-                            loadingScreen.style.display = 'none';
-                            loadingScreen.style.visibility = 'hidden';
-                        }, 500);
-                    }
-                } catch (e) {
-                    // Emergency hide
-                    try {
-                        const loadingScreen = document.getElementById('loading-screen');
-                        if (loadingScreen) {
-                            loadingScreen.style.display = 'none';
-                            loadingScreen.style.visibility = 'hidden';
-                        }
-                    } catch(e2) {
-                        // Last resort
-                        document.body.style.overflow = 'auto';
-                    }
-                }
-            }
-
-            // On page load
-            window.addEventListener('load', function() {
-                try {
-                    // Hide after 2 seconds with smooth transition
-                    setTimeout(hideLoadingScreen, 2000);
-                    
-                    // Emergency fallback - hide after 3.5 seconds regardless
-                    setTimeout(hideLoadingScreen, 3500);
-                    
-                } catch (error) {
-                    // Force hide immediately
-                    hideLoadingScreen();
-                }
-            });
-            
-            // Emergency fallback if the window load handler does not run.
-            setTimeout(hideLoadingScreen, 3000);
-            
-            // ULTIMATE EMERGENCY - hide after 4 seconds no matter what
-            setTimeout(hideLoadingScreen, 4000);
         });
 
 
