@@ -3786,35 +3786,7 @@
     
     <!-- Loading Screen with Animated World Map -->
     <div id="loading-screen" role="status" aria-live="polite" aria-label="Loading Global Immigration SC">
-        <svg class="loading-world-map" viewBox="0 0 1200 600" aria-hidden="true" focusable="false">
-            <g class="world-map-land">
-                <path d="M92 154 123 126 165 119 189 98 226 105 249 127 279 134 286 158 270 177 280 197 263 215 247 239 223 249 215 278 194 289 187 319 163 328 146 306 140 278 119 258 115 234 95 212 104 188 85 173Z" />
-                <path d="m272 305 24 13 14 29-8 32-16 29-8 38-17 36-12 35-16 25-11-28 4-36-13-34 5-33-10-28 14-29 17-28Z" />
-                <path d="m301 105 21-19 34 8 24 19-4 22-26 8-22-12-24-2Z" />
-                <path d="m502 155 17-25 34-8 24 12 23-5 27 15 36-4 24 17 36-6 34 18 42-1 35 23 30 3 19 24-19 20-34-4-20 19-33-5-21 17-34-3-15 24-29-4-18 25-27-13-5-27-22-10-12-26-26-8-17-20-28-3-18-22-29 7-16-17Z" />
-                <path d="m499 224 26 9 21 24 17 32-7 33-16 23-7 37-19 39-20 28-17-18-2-29-16-28 2-31-16-23 9-30 20-17 12-29Z" />
-                <path d="m655 264 25 6 19 20 24 4 11 19 26 9 10 24-18 14-27-12-22 8-15-17-25-3-9-24-22-15Z" />
-                <path d="m731 351 18-9 24 7 11 22-16 13-27-7-15-13Z" />
-                <path d="m797 415 26-15 36 7 33 21-10 26-36 11-35-12-22-19Z" />
-                <path d="m965 289 9-21 11 12-3 28-10 13-8-13Z" />
-                <path d="m1054 367 9-16 8 15-6 24-10 1Z" />
-            </g>
-            <g class="world-map-routes">
-                <path class="route-line route-one" d="M185 208 Q340 92 532 178" />
-                <path class="route-line route-two" d="M532 178 Q650 109 760 215" />
-                <path class="route-line route-three" d="M532 178 Q510 287 501 330" />
-                <path class="route-line route-four" d="M532 178 Q726 279 838 428" />
-                <path class="route-line route-five" d="M501 330 Q334 362 289 363" />
-            </g>
-            <g class="world-map-points">
-                <circle cx="185" cy="208" r="6" />
-                <circle cx="532" cy="178" r="8" />
-                <circle cx="760" cy="215" r="6" />
-                <circle cx="501" cy="330" r="6" />
-                <circle cx="838" cy="428" r="6" />
-                <circle cx="289" cy="363" r="6" />
-            </g>
-        </svg>
+        <img class="loading-world-map" src="assets/world-map.svg" alt="" aria-hidden="true">
         
         <div class="loading-overlay"></div>
         
@@ -3830,9 +3802,9 @@
                     <p>Global Immigration SC</p>
                 </div>
             </div>
-            <p class="loading-kicker">A WORLD OF OPPORTUNITY</p>
+            <p class="loading-kicker">YOUR JOURNEY STARTS HERE</p>
             <h1 class="loading-text">Global Immigration SC</h1>
-            <p class="loading-subtitle">Your journey, connected to the world.</p>
+            <p class="loading-subtitle">Trusted guidance for study, work and travel.</p>
             <div class="loading-spinner-ring" aria-hidden="true">
                 <div class="ring"></div>
                 <div class="ring"></div>
@@ -4095,11 +4067,12 @@
         
         <div class="hero-content">
             <p class="hero-eyebrow"><span></span> Immigration, study abroad &amp; travel guidance</p>
-            <h1>Global Immigration SC – Your Trusted Travel & Study Partner</h1>
-            <p>We help students, professionals, and travelers achieve their global dreams with end-to-end immigration and study abroad solutions.</p>
+            <h1>Your next chapter starts with a clear plan.</h1>
+            <p>Practical guidance for students, professionals, and travelers planning their next step abroad.</p>
             <div class="hero-buttons">
-                <a href="https://docs.google.com/forms/d/1HUsRbKHsZlZKL7T2DgT7crgAhkAnuslmWjopUD2Cutg/edit" class="btn btn-primary">Book Appointment</a>
-                <a href="https://docs.google.com/forms/d/e/1FAIpQLSeWRMWtwbyzkyOp0D5LNrRdef4v4pvIX0Ki0JS62bE0u1tqSA/viewform?pli=1" class="btn btn-outline">Start Application</a>
+                <a href="https://calendar.app.google/DdmCJ9WqjYfWvyqU6" class="btn btn-primary" target="_blank" rel="noopener">Book a free consultation</a>
+                <a href="portal/register.html" class="btn btn-outline">Start an application</a>
+                <a href="https://calendar.app.google/CpKBAwUDt27GMfkF7" class="hero-paid-link" target="_blank" rel="noopener">Book a paid appointment</a>
             </div>
         </div>
     </section>
@@ -5784,6 +5757,11 @@
             <div style="margin-top: 15px;">
                 <label for="witnesses">Witnesses</label>
                 <textarea id="witnesses" class="form-control" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; min-height: 60px; margin-top: 5px;" placeholder="List witnesses with contact info"></textarea>
+            </div>
+
+            <div style="margin-top: 15px;">
+                <label for="evidenceDetails">Evidence details (do not include sensitive documents)</label>
+                <textarea id="evidenceDetails" class="form-control" maxlength="2000" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 6px; min-height: 80px; margin-top: 5px;" placeholder="Describe any evidence you can safely share with our review team."></textarea>
             </div>
             
             <div style="display: flex; justify-content: space-between; margin-top: 25px; padding-top: 20px; border-top: 1px solid #eee;">
@@ -10866,11 +10844,6 @@ function clearFieldError(field) {
                     // Emergency fallback - hide after 3.5 seconds regardless
                     setTimeout(hideLoadingScreen, 3500);
                     
-                    // Animate stats
-                    animateValue('clients', 0, 500, 2000);
-                    animateValue('success', 0, 98, 2000);
-                    animateValue('countries', 0, 80, 2000);
-                    animateValue('experience', 0, 10, 2000);
                 } catch (error) {
                     // Force hide immediately
                     hideLoadingScreen();
@@ -11799,10 +11772,10 @@ if (liveSessionBtn && !liveSessionBtn.href) {
 
 // Enable/disable submit button based on conditions
 function updateSubmitButtonState() {
-    const submitBtn = document.getElementById('submitReport');
+    const submitBtn = document.getElementById('submitReport') || document.getElementById('submitReportBtn');
     const legalConsent = document.getElementById('legalConsent');
     const humanInput = document.getElementById('humanVerification');
-    
+    if (!submitBtn || !legalConsent || !humanInput) return;
     const isLegalChecked = legalConsent.checked;
     const isHumanValid = humanInput && humanInput.value.trim().toUpperCase() === 'I AM HUMAN';
     
@@ -15269,5 +15242,8 @@ function showReminderNotification() {
             }
         }
     </style>
+    <link rel="stylesheet" href="professional-homepage.css">
+    <script src="site-content-defaults.js"></script>
+    <script src="js/homepage-content.js"></script>
 </body>
 </html>

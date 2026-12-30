@@ -1155,13 +1155,15 @@
                 }
                 
                 // 6. Show success message
-                successText.innerHTML = 'Account created successfully! Redirecting to dashboard...';
+                successText.textContent = result.applicationId
+                    ? `Account created successfully. Save your Application ID: ${result.applicationId}. Redirecting to your dashboard...`
+                    : 'Account created successfully! Redirecting to dashboard...';
                 successDiv.style.display = 'block';
                 
                 // 7. Redirect to dashboard after 2 seconds
                 setTimeout(() => {
                     window.location.href = 'dashboard.html';
-                }, 2000);
+                }, 6000);
                 
             } catch (error) {
                 console.error('❌ Registration error:', error);

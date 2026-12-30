@@ -1,0 +1,60 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const defaults = require('../site-content-defaults');
+const destinations = require('../data/destinations.json');
+const { normalizeSiteContent } = require('../site-content-validation');
+
+function validContent() {
+    const content = JSON.parse(JSON.stringify(defaults));
+    content.destinations.countries = destinations;
+    return content;
+}
+
+test('normalizes the complete homepage content and retains its destination list', () => {
+    const content = normalizeSiteContent(validContent());
+
+    assert.equal(content.destinations.countries.length, 66);
+    assert.equal(content.partners.items.length, 13);
+    assert.equal(content.booking.freeUrl, 'https://calendar.app.google/DdmCJ9WqjYfWvyqU6');
+});
+
+test('rejects unsafe booking URLs and external protocols', () => {
+    for (const url of ['javascript:alert(1)', 'data:text/html,hi', '//evil.example']) {
+        const content = validContent();
+        content.booking.freeUrl = url;
+        assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS|safe web URL/);
+    }
+});
+
+test('rejects an oversized news feed and missing required nested fields', () => {
+    const tooManyItems = validContent();
+    tooManyItems.news = Array(31).fill({ date: 'Now', category: 'Update', title: 'Update', url: '' });
+    assert.throws(() => normalizeSiteContent(tooManyItems), /at most 30 items/);
+
+    const missingBooking = validContent();
+    delete missingBooking.booking.paidUrl;
+    assert.throws(() => normalizeSiteContent(missingBooking), /must be text/);
+});
+
+test('trims editable text and rejects invalid service links', () => {
+    const content = validContent();
+    content.hero.title = '  A thoughtful next step  ';
+    content.partners.items[0].url = 'javascript:alert(1)';
+
+    assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
+
+    content.partners.items[0].url = 'https://gedu.global/';
+    assert.equal(normalizeSiteContent(content).hero.title, 'A thoughtful next step');
+});
+
+test('accepts existing saved content that predates optional photos', () => {
+    const content = validContent();
+    delete content.stories[0].imageUrl;
+    delete content.team[0].imageUrl;
+    delete content.partners.items[0].imageUrl;
+
+    const normalized = normalizeSiteContent(content);
+    assert.equal(normalized.stories[0].imageUrl, '');
+    assert.equal(normalized.team[0].imageUrl, '');
+    assert.equal(normalized.partners.items[0].imageUrl, '');
+});

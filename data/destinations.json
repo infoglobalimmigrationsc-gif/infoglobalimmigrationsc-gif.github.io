@@ -1,0 +1,740 @@
+[
+  {
+    "name": "United States",
+    "flag": "🇺🇸",
+    "continent": "north-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "business",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Canada",
+    "flag": "🇨🇦",
+    "continent": "north-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Mexico",
+    "flag": "🇲🇽",
+    "continent": "north-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Costa Rica",
+    "flag": "🇨🇷",
+    "continent": "north-america",
+    "visaTypes": [
+      "student",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Panama",
+    "flag": "🇵🇦",
+    "continent": "north-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Jamaica",
+    "flag": "🇯🇲",
+    "continent": "north-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "United Kingdom",
+    "flag": "🇬🇧",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "business",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "France",
+    "flag": "🇫🇷",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "business"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Germany",
+    "flag": "🇩🇪",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Italy",
+    "flag": "🇮🇹",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Spain",
+    "flag": "🇪🇸",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Portugal",
+    "flag": "🇵🇹",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Netherlands",
+    "flag": "🇳🇱",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Belgium",
+    "flag": "🇧🇪",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Switzerland",
+    "flag": "🇨🇭",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Austria",
+    "flag": "🇦🇹",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Sweden",
+    "flag": "🇸🇪",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Norway",
+    "flag": "🇳🇴",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Denmark",
+    "flag": "🇩🇰",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Finland",
+    "flag": "🇫🇮",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Iceland",
+    "flag": "🇮🇸",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Ireland",
+    "flag": "🇮🇪",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Poland",
+    "flag": "🇵🇱",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Czech Republic",
+    "flag": "🇨🇿",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Hungary",
+    "flag": "🇭🇺",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Greece",
+    "flag": "🇬🇷",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Turkey",
+    "flag": "🇹🇷",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Romania",
+    "flag": "🇷🇴",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Bulgaria",
+    "flag": "🇧🇬",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Lithuania",
+    "flag": "🇱🇹",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Latvia",
+    "flag": "🇱🇻",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Estonia",
+    "flag": "🇪🇪",
+    "continent": "europe",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Australia",
+    "flag": "🇦🇺",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "New Zealand",
+    "flag": "🇳🇿",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Singapore",
+    "flag": "🇸🇬",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Malaysia",
+    "flag": "🇲🇾",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Thailand",
+    "flag": "🇹🇭",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Vietnam",
+    "flag": "🇻🇳",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Japan",
+    "flag": "🇯🇵",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "South Korea",
+    "flag": "🇰🇷",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "China",
+    "flag": "🇨🇳",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "India",
+    "flag": "🇮🇳",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Indonesia",
+    "flag": "🇮🇩",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Philippines",
+    "flag": "🇵🇭",
+    "continent": "asia-pacific",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "United Arab Emirates",
+    "flag": "🇦🇪",
+    "continent": "middle-east",
+    "visaTypes": [
+      "work",
+      "tourist",
+      "business",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Qatar",
+    "flag": "🇶🇦",
+    "continent": "middle-east",
+    "visaTypes": [
+      "work",
+      "tourist",
+      "business"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Saudi Arabia",
+    "flag": "🇸🇦",
+    "continent": "middle-east",
+    "visaTypes": [
+      "work",
+      "tourist",
+      "business"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Kuwait",
+    "flag": "🇰🇼",
+    "continent": "middle-east",
+    "visaTypes": [
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Oman",
+    "flag": "🇴🇲",
+    "continent": "middle-east",
+    "visaTypes": [
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Bahrain",
+    "flag": "🇧🇭",
+    "continent": "middle-east",
+    "visaTypes": [
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Jordan",
+    "flag": "🇯🇴",
+    "continent": "middle-east",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "South Africa",
+    "flag": "🇿🇦",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Morocco",
+    "flag": "🇲🇦",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Egypt",
+    "flag": "🇪🇬",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Kenya",
+    "flag": "🇰🇪",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Nigeria",
+    "flag": "🇳🇬",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Ghana",
+    "flag": "🇬🇭",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Rwanda",
+    "flag": "🇷🇼",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Mauritius",
+    "flag": "🇲🇺",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist",
+      "residence"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Seychelles",
+    "flag": "🇸🇨",
+    "continent": "africa",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Brazil",
+    "flag": "🇧🇷",
+    "continent": "south-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Argentina",
+    "flag": "🇦🇷",
+    "continent": "south-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Chile",
+    "flag": "🇨🇱",
+    "continent": "south-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Colombia",
+    "flag": "🇨🇴",
+    "continent": "south-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Peru",
+    "flag": "🇵🇪",
+    "continent": "south-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  },
+  {
+    "name": "Uruguay",
+    "flag": "🇺🇾",
+    "continent": "south-america",
+    "visaTypes": [
+      "student",
+      "work",
+      "tourist"
+    ],
+    "note": ""
+  }
+]

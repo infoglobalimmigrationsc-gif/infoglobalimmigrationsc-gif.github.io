@@ -7,8 +7,14 @@ const { v4: uuidv4 } = require('uuid');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const path = require('path');
+const siteContentDefaults = require('./site-content-defaults');
+const destinationDefaults = require('./data/destinations.json');
+const { normalizeSiteContent } = require('./site-content-validation');
 
 const app = express();
+const defaultHomepageContent = JSON.parse(JSON.stringify(siteContentDefaults));
+defaultHomepageContent.destinations.countries = destinationDefaults;
+const DEFAULT_HOME_CONTENT = normalizeSiteContent(defaultHomepageContent);
 
 // ============================================================
 // CORS
@@ -54,6 +60,10 @@ async function connectDB() {
                 console.log(`✅ Created collection: ${col}`);
             }
         }
+
+        await db.collection('site_content').createIndex({ key: 1 }, { unique: true });
+        await db.collection('newsletter_subscribers').createIndex({ email: 1 }, { unique: true });
+        await db.collection('fraud_reports').createIndex({ createdAt: -1 });
         
         const admin = await db.collection('admins').findOne({ email: 'admin@globalimmigrationsc.com' });
         if (admin) {
@@ -153,6 +163,16 @@ function authenticateToken(req, res, next) {
             return res.status(403).json({ success: false, message: 'Invalid token' });
         }
         req.user = user;
+        next();
+    });
+}
+
+function authenticateAdmin(req, res, next) {
+    authenticateToken(req, res, () => {
+        const role = String(req.user && req.user.role || '').toLowerCase();
+        if (role !== 'admin' && role !== 'super_admin') {
+            return res.status(403).json({ success: false, message: 'Administrator access required' });
+        }
         next();
     });
 }
@@ -3832,7 +3852,7 @@ app.post('/api/users/register', async (req, res) => {
             createdAt: new Date(), updatedAt: new Date()
         };
         await db.collection('applications').insertOne(applicationData);
-        res.json({ success: true, message: 'User registered successfully', user: { ...userData, _id: result.insertedId } });
+        res.json({ success: true, message: 'User registered successfully', applicationId: uid, user: { ...userData, _id: result.insertedId } });
     } catch (error) {
         console.error('❌ User registration error:', error);
         res.status(500).json({ success: false, message: error.message });
@@ -6455,6 +6475,346 @@ app.delete('/api/admin/resources/:id', authenticateToken, async (req, res) => {
     } catch (error) {
         console.error('Error deleting resource:', error);
         res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+// ============================================================
+// HOMEPAGE CONTENT, NEWSLETTER, FRAUD REPORTS, AND PUBLIC STATUS
+// ============================================================
+app.get('/api/site-content', async (req, res) => {
+    if (!db) {
+        return res.json({ success: true, content: DEFAULT_HOME_CONTENT, updatedAt: null });
+    }
+
+    try {
+        const stored = await db.collection('site_content').findOne({ key: 'homepage' });
+        const content = stored ? normalizeSiteContent(stored.content) : DEFAULT_HOME_CONTENT;
+        res.json({ success: true, content, updatedAt: stored ? stored.updatedAt : null });
+    } catch (error) {
+        console.error('Error reading homepage content:', error);
+        res.status(500).json({ success: false, message: 'Homepage content is temporarily unavailable' });
+    }
+});
+
+app.get('/api/admin/site-content', authenticateAdmin, async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+
+    try {
+        const stored = await db.collection('site_content').findOne({ key: 'homepage' });
+        const content = stored ? normalizeSiteContent(stored.content) : DEFAULT_HOME_CONTENT;
+        res.json({ success: true, content, updatedAt: stored ? stored.updatedAt : null });
+    } catch (error) {
+        console.error('Error loading editable homepage content:', error);
+        res.status(500).json({ success: false, message: 'Could not load homepage content' });
+    }
+});
+
+app.put('/api/admin/site-content', authenticateAdmin, async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+
+    try {
+        const content = normalizeSiteContent(req.body && req.body.content);
+        const now = new Date();
+        await db.collection('site_content').updateOne(
+            { key: 'homepage' },
+            {
+                $set: { content, updatedAt: now, updatedBy: req.user.email || '' },
+                $setOnInsert: { key: 'homepage', createdAt: now }
+            },
+            { upsert: true }
+        );
+        res.json({ success: true, content, updatedAt: now });
+    } catch (error) {
+        const status = error.statusCode || 500;
+        if (status === 500) console.error('Error saving homepage content:', error);
+        res.status(status).json({ success: false, message: status === 400 ? error.message : 'Could not save homepage content' });
+    }
+});
+
+app.post('/api/newsletter', async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Newsletter service is temporarily unavailable' });
+
+    const email = String(req.body && req.body.email || '').trim().toLowerCase();
+    if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ success: false, message: 'Enter a valid email address' });
+    }
+
+    const now = new Date();
+    try {
+        const result = await db.collection('newsletter_subscribers').updateOne(
+            { email },
+            {
+                $set: { status: 'active', updatedAt: now },
+                $setOnInsert: { email, source: 'homepage', createdAt: now }
+            },
+            { upsert: true }
+        );
+        res.status(result.upsertedCount ? 201 : 200).json({
+            success: true,
+            alreadySubscribed: result.matchedCount > 0,
+            message: result.matchedCount ? 'You are already subscribed.' : 'Thank you for subscribing.'
+        });
+    } catch (error) {
+        if (error.code === 11000) {
+            return res.json({ success: true, alreadySubscribed: true, message: 'You are already subscribed.' });
+        }
+        console.error('Error saving newsletter subscription:', error);
+        res.status(500).json({ success: false, message: 'Could not save your subscription. Please try again.' });
+    }
+});
+
+app.get('/api/admin/newsletter-subscribers', authenticateAdmin, async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(500, Math.max(1, Number.parseInt(req.query.limit, 10) || 200));
+    const status = ['active', 'unsubscribed'].includes(req.query.status) ? req.query.status : null;
+    const filter = status ? { status } : {};
+
+    try {
+        const [subscribers, total] = await Promise.all([
+            db.collection('newsletter_subscribers')
+                .find(filter, { projection: { email: 1, status: 1, source: 1, createdAt: 1, updatedAt: 1 } })
+                .sort({ createdAt: -1 })
+                .skip((page - 1) * limit)
+                .limit(limit)
+                .toArray(),
+            db.collection('newsletter_subscribers').countDocuments(filter)
+        ]);
+        res.json({ success: true, subscribers, total, page, limit });
+    } catch (error) {
+        console.error('Error loading newsletter subscribers:', error);
+        res.status(500).json({ success: false, message: 'Could not load newsletter subscribers' });
+    }
+});
+
+app.patch('/api/admin/newsletter-subscribers/:id', authenticateAdmin, async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid subscriber ID' });
+
+    const status = req.body && req.body.status;
+    if (status !== 'active' && status !== 'unsubscribed') {
+        return res.status(400).json({ success: false, message: 'Status must be active or unsubscribed' });
+    }
+
+    try {
+        const result = await db.collection('newsletter_subscribers').updateOne(
+            { _id: new ObjectId(req.params.id) },
+            { $set: { status, updatedAt: new Date() } }
+        );
+        if (!result.matchedCount) return res.status(404).json({ success: false, message: 'Subscriber not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error updating newsletter subscriber:', error);
+        res.status(500).json({ success: false, message: 'Could not update subscriber status' });
+    }
+});
+
+function reportText(value, field, maxLength, required) {
+    if (typeof value !== 'string') {
+        if (!required && (value === undefined || value === null)) return '';
+        return null;
+    }
+    const result = value.trim();
+    if (!result && required) return null;
+    return result.length <= maxLength ? result : null;
+}
+
+app.post('/api/fraud-reports', async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Report service is temporarily unavailable' });
+
+    const input = req.body || {};
+    const anonymousReport = input.anonymousReport === true;
+    const reporterName = anonymousReport ? '' : reportText(input.reporterName, 'reporterName', 160, true);
+    const reporterEmail = anonymousReport ? '' : reportText(input.reporterEmail, 'reporterEmail', 254, true);
+    const incidentCountry = reportText(input.incidentCountry, 'incidentCountry', 100, true);
+    const suspectName = reportText(input.suspectName, 'suspectName', 200, true);
+    const incidentDateFrom = reportText(input.incidentDateFrom, 'incidentDateFrom', 10, true);
+    const complaintSummary = reportText(input.complaintSummary, 'complaintSummary', 1000, true);
+    const detailedDescription = reportText(input.detailedDescription, 'detailedDescription', 3000, true);
+
+    if (!input.legalConsent || String(input.humanVerification || '').trim().toUpperCase() !== 'I AM HUMAN') {
+        return res.status(400).json({ success: false, message: 'Confirm the report declaration and complete the security check' });
+    }
+    if (!reporterName || (!anonymousReport && (!reporterEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reporterEmail))) ||
+        !incidentCountry || !suspectName || !incidentDateFrom || !complaintSummary || !detailedDescription) {
+        return res.status(400).json({ success: false, message: 'Complete all required report fields with valid values' });
+    }
+
+    const amountPaid = Number(input.amountPaid || 0);
+    const currencyText = reportText(input.currency || 'USD', 'currency', 3, true);
+    const currency = currencyText ? currencyText.toUpperCase() : '';
+    if (!Number.isFinite(amountPaid) || amountPaid < 0 || amountPaid > 1000000000 || !/^[A-Z]{3}$/.test(currency)) {
+        return res.status(400).json({ success: false, message: 'Enter a valid amount and currency' });
+    }
+
+    const optionalFields = {
+        reporterPhone: [input.reporterPhone, 60],
+        contactMethod: [input.contactMethod, 40],
+        incidentCity: [input.incidentCity, 120],
+        suspectWebsite: [input.suspectWebsite, 500],
+        suspectContact: [input.suspectContact, 200],
+        incidentDateTo: [input.incidentDateTo, 10],
+        paymentMethods: [input.paymentMethods, 300],
+        witnesses: [input.witnesses, 1200],
+        evidenceDetails: [input.evidenceDetails, 2000]
+    };
+    const optional = {};
+    for (const [field, values] of Object.entries(optionalFields)) {
+        optional[field] = reportText(values[0], field, values[1], false);
+        if (optional[field] === null) {
+            return res.status(400).json({ success: false, message: `${field} is too long or invalid` });
+        }
+    }
+    if (anonymousReport) {
+        optional.reporterPhone = '';
+        optional.contactMethod = '';
+    }
+
+    if ((incidentDateFrom && !/^\d{4}-\d{2}-\d{2}$/.test(incidentDateFrom)) ||
+        (optional.incidentDateTo && !/^\d{4}-\d{2}-\d{2}$/.test(optional.incidentDateTo))) {
+        return res.status(400).json({ success: false, message: 'Enter dates in a valid format' });
+    }
+
+    const reportId = `FR-${Date.now()}-${uuidv4().slice(0, 6).toUpperCase()}`;
+    const now = new Date();
+    const report = {
+        reportId,
+        anonymousReport,
+        reporterName,
+        reporterEmail: anonymousReport ? '' : reporterEmail.toLowerCase(),
+        ...optional,
+        incidentCountry,
+        suspectName,
+        incidentDateFrom,
+        complaintSummary,
+        detailedDescription,
+        currency,
+        amountPaid,
+        status: 'new',
+        createdAt: now,
+        updatedAt: now
+    };
+
+    try {
+        await db.collection('fraud_reports').insertOne(report);
+        res.status(201).json({ success: true, reportId, message: 'Your report has been received for review.' });
+    } catch (error) {
+        console.error('Error saving fraud report:', error);
+        res.status(500).json({ success: false, message: 'Could not save your report. Please try again.' });
+    }
+});
+
+app.get('/api/admin/fraud-reports', authenticateAdmin, async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(200, Math.max(1, Number.parseInt(req.query.limit, 10) || 100));
+    const allowedStatuses = ['new', 'reviewing', 'closed', 'referred'];
+    const filter = allowedStatuses.includes(req.query.status) ? { status: req.query.status } : {};
+    const projection = {
+        reportId: 1, anonymousReport: 1, reporterName: 1, reporterEmail: 1, reporterPhone: 1,
+        contactMethod: 1, incidentCountry: 1, incidentCity: 1, suspectName: 1, suspectWebsite: 1,
+        suspectContact: 1, incidentDateFrom: 1, incidentDateTo: 1, currency: 1, amountPaid: 1,
+        paymentMethods: 1, complaintSummary: 1, detailedDescription: 1, witnesses: 1,
+        evidenceDetails: 1, status: 1, createdAt: 1, updatedAt: 1
+    };
+
+    try {
+        const [reports, total] = await Promise.all([
+            db.collection('fraud_reports').find(filter, { projection }).sort({ createdAt: -1 })
+                .skip((page - 1) * limit).limit(limit).toArray(),
+            db.collection('fraud_reports').countDocuments(filter)
+        ]);
+        res.json({ success: true, reports, total, page, limit });
+    } catch (error) {
+        console.error('Error loading fraud reports:', error);
+        res.status(500).json({ success: false, message: 'Could not load fraud reports' });
+    }
+});
+
+app.patch('/api/admin/fraud-reports/:id', authenticateAdmin, async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+    if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ success: false, message: 'Invalid report ID' });
+
+    const status = req.body && req.body.status;
+    if (!['new', 'reviewing', 'closed', 'referred'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Choose a valid report status' });
+    }
+
+    try {
+        const now = new Date();
+        const result = await db.collection('fraud_reports').updateOne(
+            { _id: new ObjectId(req.params.id) },
+            { $set: { status, updatedAt: now, reviewedBy: req.user.email || '', reviewedAt: now } }
+        );
+        if (!result.matchedCount) return res.status(404).json({ success: false, message: 'Report not found' });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('Error updating fraud report:', error);
+        res.status(500).json({ success: false, message: 'Could not update report status' });
+    }
+});
+
+app.get('/api/application-status', async (req, res) => {
+    if (!db) return res.status(503).json({ success: false, message: 'Application status service is temporarily unavailable' });
+
+    const applicationId = String(req.query.applicationId || '').trim();
+    const email = String(req.query.email || '').trim().toLowerCase();
+    if (!applicationId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        return res.status(400).json({ success: false, message: 'Enter an application ID and registered email address' });
+    }
+
+    const idMatches = [
+        { applicantId: applicationId },
+        { applicationId },
+        { uid: applicationId },
+        { userId: applicationId }
+    ];
+    if (ObjectId.isValid(applicationId)) idMatches.push({ _id: new ObjectId(applicationId) });
+
+    try {
+        const application = await db.collection('applications').findOne(
+            { $and: [{ $or: idMatches }, { $or: [{ email }, { 'personalInfo.email': email }] }] },
+            {
+                projection: {
+                    applicantId: 1, applicationId: 1, uid: 1, userId: 1,
+                    status: 1, stage: 1, updatedAt: 1, createdAt: 1,
+                    timeline: 1, milestones: 1
+                }
+            }
+        );
+        if (!application) {
+            return res.status(404).json({ success: false, available: false, message: 'No matching application is available in the system.' });
+        }
+
+        const history = Array.isArray(application.timeline)
+            ? application.timeline.slice(-10).map(item => ({
+                label: String(item.event || item.title || 'Application update').slice(0, 120),
+                detail: String(item.description || '').slice(0, 300),
+                date: item.date || null
+            }))
+            : Array.isArray(application.milestones)
+                ? application.milestones.slice(-10).map(item => ({
+                    label: String(item.milestone || 'Application update').slice(0, 120),
+                    detail: String(item.status || '').slice(0, 100),
+                    date: item.date || null
+                }))
+                : [];
+
+        res.json({
+            success: true,
+            available: true,
+            application: {
+                applicationId: application.applicantId || application.applicationId || application.uid || application.userId || String(application._id),
+                status: application.status || application.stage || null,
+                updatedAt: application.updatedAt || application.createdAt || null,
+                history
+            }
+        });
+    } catch (error) {
+        console.error('Error looking up public application status:', error);
+        res.status(500).json({ success: false, message: 'Could not check application status right now' });
     }
 });
 
