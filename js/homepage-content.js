@@ -669,7 +669,7 @@
     function reorderSections() {
         const main = document.querySelector('#main-content');
         if (!main) return;
-        const desired = ['.stats', '#about', '#services', '#application-portal', '#destinations', '.status-tracker', '#partners', '.section.process', '.section.testimonials', '#blog', '.section.founder', '.section.team', '#newsletter', '#report-fraud', '#contact'];
+        const desired = ['.stats', '#about', '#destinations', '#services', '#application-portal', '.section.process', '#partners', '.section.testimonials', '#blog', '.section.founder', '.section.team', '#newsletter', '#report-fraud', '#contact'];
         const sections = desired.map(selector => {
             const node = document.querySelector(selector);
             return node && (node.tagName === 'SECTION' || node.parentElement.tagName === 'SECTION' ? (node.tagName === 'SECTION' ? node : node.parentElement) : node);
