@@ -14,7 +14,7 @@ test('normalizes the complete homepage content and retains its destination list'
     const content = normalizeSiteContent(validContent());
 
     assert.equal(content.destinations.countries.length, 66);
-    assert.equal(content.partners.items.length, 13);
+    assert.equal(content.partners.items.length, 14);
     assert.equal(content.booking.freeUrl, 'https://calendar.app.google/DdmCJ9WqjYfWvyqU6');
 });
 
@@ -47,13 +47,24 @@ test('trims editable text and rejects invalid service links', () => {
     assert.equal(normalizeSiteContent(content).hero.title, 'A thoughtful next step');
 });
 
+test('accepts an editable hero image path and rejects unsafe hero image URLs', () => {
+    const content = validContent();
+    content.hero.imageUrl = 'assets/hero.webp';
+    assert.equal(normalizeSiteContent(content).hero.imageUrl, 'assets/hero.webp');
+
+    content.hero.imageUrl = 'javascript:alert(1)';
+    assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
+});
+
 test('accepts existing saved content that predates optional photos', () => {
     const content = validContent();
+    delete content.hero.imageUrl;
     delete content.stories[0].imageUrl;
     delete content.team[0].imageUrl;
     delete content.partners.items[0].imageUrl;
 
     const normalized = normalizeSiteContent(content);
+    assert.equal(normalized.hero.imageUrl, '');
     assert.equal(normalized.stories[0].imageUrl, '');
     assert.equal(normalized.team[0].imageUrl, '');
     assert.equal(normalized.partners.items[0].imageUrl, '');

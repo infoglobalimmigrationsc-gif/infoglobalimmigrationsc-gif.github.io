@@ -10,6 +10,8 @@ const path = require('path');
 const siteContentDefaults = require('./site-content-defaults');
 const destinationDefaults = require('./data/destinations.json');
 const { normalizeSiteContent } = require('./site-content-validation');
+const { detectImageMimeType } = require('./homepage-image-validation');
+const { migrateHomepageContent } = require('./site-content-migrations');
 
 const app = express();
 const defaultHomepageContent = JSON.parse(JSON.stringify(siteContentDefaults));
@@ -3200,6 +3202,14 @@ const upload = multer({
         }
     }
 });
+const homepageImageUpload = multer({
+    storage,
+    limits: { fileSize: 5 * 1024 * 1024, files: 1 },
+    fileFilter: (req, file, cb) => {
+        if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) cb(null, true);
+        else cb(new Error('Choose a JPG, PNG, or WebP image.'));
+    }
+});
 
 app.post('/api/upload', upload.single('file'), async (req, res) => {
     try {
@@ -3239,8 +3249,16 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
 });
 
 app.get('/api/file/:id', async (req, res) => {
+    if (!db || !bucket) return res.status(503).json({ success: false, message: 'File storage is temporarily unavailable' });
+
     try {
-        const downloadStream = bucket.openDownloadStream(new ObjectId(req.params.id));
+        const fileId = new ObjectId(req.params.id);
+        const file = await db.collection('documents.files').findOne({ _id: fileId }, { projection: { metadata: 1 } });
+        if (!file) return res.status(404).json({ success: false, message: 'File not found' });
+        if (['image/jpeg', 'image/png', 'image/webp'].includes(file.metadata && file.metadata.mimeType)) {
+            res.set('Content-Type', file.metadata.mimeType);
+        }
+        const downloadStream = bucket.openDownloadStream(fileId);
         downloadStream.on('error', () => res.status(404).json({ success: false, message: 'File not found' }));
         downloadStream.pipe(res);
     } catch (error) {
@@ -6481,6 +6499,21 @@ app.delete('/api/admin/resources/:id', authenticateToken, async (req, res) => {
 // ============================================================
 // HOMEPAGE CONTENT, NEWSLETTER, FRAUD REPORTS, AND PUBLIC STATUS
 // ============================================================
+const HOMEPAGE_CONTENT_VERSION = 2;
+
+async function loadStoredHomepageContent(stored) {
+    if (!stored) return DEFAULT_HOME_CONTENT;
+    if ((stored.contentVersion || 1) < HOMEPAGE_CONTENT_VERSION) {
+        const migratedContent = normalizeSiteContent(migrateHomepageContent(stored.content, DEFAULT_HOME_CONTENT));
+        await db.collection('site_content').updateOne(
+            { key: 'homepage' },
+            { $set: { content: migratedContent, contentVersion: HOMEPAGE_CONTENT_VERSION, migratedAt: new Date() } }
+        );
+        return migratedContent;
+    }
+    return normalizeSiteContent(stored.content);
+}
+
 app.get('/api/site-content', async (req, res) => {
     if (!db) {
         return res.json({ success: true, content: DEFAULT_HOME_CONTENT, updatedAt: null });
@@ -6488,7 +6521,7 @@ app.get('/api/site-content', async (req, res) => {
 
     try {
         const stored = await db.collection('site_content').findOne({ key: 'homepage' });
-        const content = stored ? normalizeSiteContent(stored.content) : DEFAULT_HOME_CONTENT;
+        const content = await loadStoredHomepageContent(stored);
         res.json({ success: true, content, updatedAt: stored ? stored.updatedAt : null });
     } catch (error) {
         console.error('Error reading homepage content:', error);
@@ -6501,11 +6534,50 @@ app.get('/api/admin/site-content', authenticateAdmin, async (req, res) => {
 
     try {
         const stored = await db.collection('site_content').findOne({ key: 'homepage' });
-        const content = stored ? normalizeSiteContent(stored.content) : DEFAULT_HOME_CONTENT;
+        const content = await loadStoredHomepageContent(stored);
         res.json({ success: true, content, updatedAt: stored ? stored.updatedAt : null });
     } catch (error) {
         console.error('Error loading editable homepage content:', error);
         res.status(500).json({ success: false, message: 'Could not load homepage content' });
+    }
+});
+
+app.post('/api/admin/site-content/image', authenticateAdmin, (req, res, next) => {
+    homepageImageUpload.single('file')(req, res, error => {
+        if (error) {
+            const message = error.code === 'LIMIT_FILE_SIZE'
+                ? 'Image must be 5 MB or smaller.'
+                : error.message || 'Could not upload image.';
+            return res.status(400).json({ success: false, message });
+        }
+        next();
+    });
+}, async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, message: 'Choose an image to upload.' });
+    const contentType = detectImageMimeType(req.file.buffer);
+    if (!contentType || contentType !== req.file.mimetype) {
+        return res.status(400).json({ success: false, message: 'The uploaded file is not a supported image.' });
+    }
+    if (!db || !bucket) return res.status(503).json({ success: false, message: 'Image storage is temporarily unavailable.' });
+
+    try {
+        const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[contentType];
+        const uploadStream = bucket.openUploadStream(`homepage-${uuidv4()}.${extension}`, {
+            contentType,
+            metadata: { purpose: 'homepage-image', mimeType: contentType, uploadedBy: req.user.email || '', uploadedAt: new Date() }
+        });
+        await new Promise((resolve, reject) => {
+            uploadStream.once('error', reject);
+            uploadStream.once('finish', resolve);
+            uploadStream.end(req.file.buffer);
+        });
+        res.status(201).json({
+            success: true,
+            url: `https://gisc-app-production.up.railway.app/api/file/${uploadStream.id}`
+        });
+    } catch (error) {
+        console.error('Error uploading homepage image:', error);
+        res.status(500).json({ success: false, message: 'Could not store homepage image.' });
     }
 });
 
@@ -6518,7 +6590,7 @@ app.put('/api/admin/site-content', authenticateAdmin, async (req, res) => {
         await db.collection('site_content').updateOne(
             { key: 'homepage' },
             {
-                $set: { content, updatedAt: now, updatedBy: req.user.email || '' },
+                $set: { content, contentVersion: HOMEPAGE_CONTENT_VERSION, updatedAt: now, updatedBy: req.user.email || '' },
                 $setOnInsert: { key: 'homepage', createdAt: now }
             },
             { upsert: true }

@@ -221,12 +221,59 @@
         input.addEventListener('input', () => {
             setAtPath(path, input.value);
             syncAdvancedEditor();
+            if (isImageUrl) updateImagePreview();
             if (path.length > 1 && path[path.length - 1] === 'title') {
                 const summary = wrapper.closest('.homepage-editor-row')?.querySelector(':scope > summary');
                 if (summary) summary.textContent = input.value || `Item ${Number(path[path.length - 2]) + 1}`;
             }
         });
         wrapper.append(input);
+        const isImageUrl = /imageUrl$/i.test(key);
+        if (isImageUrl) {
+            const picker = document.createElement('input');
+            picker.type = 'file';
+            picker.accept = 'image/jpeg,image/png,image/webp';
+            picker.hidden = true;
+            picker.setAttribute('aria-label', `Choose ${displayLabel(key).toLowerCase()} file`);
+            const upload = button('Upload image', 'btn-outline', () => picker.click());
+            const preview = document.createElement('img');
+            preview.alt = `${displayLabel(path[path.length - 2] || key)} preview`;
+            preview.hidden = true;
+            preview.style.cssText = 'display:block;max-width:min(100%,320px);max-height:150px;margin-top:10px;border-radius:8px;background:#fff;object-fit:contain;';
+            const updateImagePreview = () => {
+                const url = input.value.trim();
+                if (!url) {
+                    preview.hidden = true;
+                    preview.removeAttribute('src');
+                    return;
+                }
+                preview.src = url;
+                preview.hidden = false;
+            };
+            preview.addEventListener('error', () => { preview.hidden = true; });
+            picker.addEventListener('change', async () => {
+                const file = picker.files && picker.files[0];
+                if (!file) return;
+                upload.disabled = true;
+                upload.textContent = 'Uploading…';
+                try {
+                    const form = new FormData();
+                    form.append('file', file);
+                    const result = await api('site-content/image', { method: 'POST', body: form });
+                    input.value = result.url;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    if (typeof showToast === 'function') showToast('Image uploaded. Save homepage to publish it.', 'success');
+                } catch (error) {
+                    if (typeof showToast === 'function') showToast(`Could not upload image: ${error.message}`, 'error');
+                } finally {
+                    upload.disabled = false;
+                    upload.textContent = 'Upload image';
+                    picker.value = '';
+                }
+            });
+            wrapper.append(upload, picker, preview);
+            updateImagePreview();
+        }
         parent.append(wrapper);
     }
 

@@ -4,7 +4,9 @@
 
 - Sign in to `/admin/login.html` and open **Homepage content** to edit the public homepage. The editor stores structured JSON; edit the content fields and press **Save homepage** to publish them through the API.
 - Free and paid appointment calendar URLs are in `booking.freeUrl` and `booking.paidUrl`.
-- News items, statistics, services, destinations, partners, testimonials, founder message, team, newsletter copy, and fraud-report copy are editable from that same content editor.
+- Hero imagery, news items, statistics, services, destinations, partners, testimonials, founder message, team, newsletter copy, and fraud-report copy are editable from that same content editor.
+- Image URL fields include an upload control for JPG, PNG, and WebP files (up to 5 MB); after upload, save the homepage to publish the image. The Edvoy and GEDU partner logos are included in the public assets.
+- Existing saved homepage content is upgraded once to add the editable hero image and the Edvoy/GEDU partner entries; the partner list remains editable afterward.
 - **Newsletter subscribers** lists signups and allows an admin to reactivate or unsubscribe an address.
 - **Fraud reports** is the confidential review queue; admins can update a report's review status.
 - Applicants receive an application ID when registering. The public status checker requires that ID and the registered email address; it only returns status and timeline information.
@@ -13,8 +15,8 @@ The public homepage uses the Railway API configured in `js/homepage-content.js`.
 
 ## Validation
 
-Run the focused homepage content schema tests with:
+Run the focused homepage content and image validation tests with:
 
 ```sh
-node --test tests/site-content-validation.test.js
+node --test tests/site-content-validation.test.js tests/homepage-image-validation.test.js tests/site-content-migrations.test.js
 ```

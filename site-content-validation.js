@@ -67,6 +67,10 @@ function group(value, field, schema) {
     const result = {};
     for (const [key, config] of Object.entries(schema)) {
         const name = `${field}.${key}`;
+        if (config.optional && source[key] === undefined) {
+            result[key] = '';
+            continue;
+        }
         if (config.type === 'url') result[key] = safeUrl(source[key], name);
         else if (config.type === 'list') result[key] = stringList(source[key], name, config.maxItems, config.maxLength);
         else result[key] = text(source[key], name, config.maxLength);
@@ -85,6 +89,7 @@ function normalizeSiteContent(input) {
             eyebrow: { maxLength: 140 },
             title: { maxLength: 240 },
             description: { maxLength: 600 },
+            imageUrl: { type: 'url', maxLength: 2048, optional: true },
             applicationLabel: { maxLength: 80 },
             freeAppointmentLabel: { maxLength: 80 },
             paidAppointmentLabel: { maxLength: 80 }

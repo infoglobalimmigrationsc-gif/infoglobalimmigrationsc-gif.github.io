@@ -12,6 +12,7 @@
             eyebrow: 'Immigration, study abroad & travel guidance',
             title: 'Your next chapter starts with a clear plan.',
             description: 'Practical guidance for students, professionals, and travelers planning their next step abroad.',
+            imageUrl: 'IMAGES.webp',
             applicationLabel: 'Start an application',
             freeAppointmentLabel: 'Book a free consultation',
             paidAppointmentLabel: 'Book a paid appointment'
@@ -59,7 +60,8 @@
             title: 'Education partners and institutions',
             description: 'We work with education providers and institutions to help clients explore study options. Confirm current programmes and admission requirements directly with each institution.',
             items: [
-                { name: 'GEDU Global Education', category: 'Strategic partner', description: 'International education network', url: 'https://gedu.global/', imageUrl: '' },
+                { name: 'Edvoy', category: 'Education partner', description: 'Explore study opportunities across a network of 750+ universities.', url: 'https://www.edvoy.com/', imageUrl: 'assets/edvoy-logo.png' },
+                { name: 'GEDU Global Education', category: 'Strategic partner', description: 'International education network', url: 'https://gedu.global/', imageUrl: 'assets/gedu-logo.png' },
                 { name: 'Queen Elizabeth’s Global Schools', category: 'Partner school', description: 'International school network', url: 'https://www.queenelizabethsschool.com/', imageUrl: '' },
                 { name: 'EMA Paris', category: 'Partner school', description: 'École de Management Appliqué', url: 'https://www.ema-paris.com/', imageUrl: '' },
                 { name: 'Geneva Business School — Dubai', category: 'Partner school', description: 'Business education', url: 'https://www.gbsge.com/dubai', imageUrl: '' },

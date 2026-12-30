@@ -54,6 +54,12 @@
         const hero = document.getElementById('home');
         if (!hero) return;
         hero.classList.add('professional-hero', 'professional-home');
+        const imageUrl = safeLink(content.hero.imageUrl);
+        if (imageUrl) {
+            hero.style.setProperty('--professional-hero-image', `url("${new URL(imageUrl, document.baseURI).href}")`);
+        } else {
+            hero.style.removeProperty('--professional-hero-image');
+        }
         const contentNode = hero.querySelector('.hero-content');
         if (!contentNode) return;
         const eyebrow = contentNode.querySelector('.hero-eyebrow');
@@ -182,8 +188,25 @@
             grid.replaceChildren();
             filtered.forEach(country => {
                 const card = element('article', 'professional-country');
-                const flag = element('span', 'professional-country-flag', country.flag);
-                flag.setAttribute('aria-hidden', 'true');
+                const flag = element('span', 'professional-country-flag');
+                const flagCode = Array.from(country.flag || '', character =>
+                    String.fromCharCode(character.codePointAt(0) - 0x1f1e6 + 65).toLowerCase()
+                ).join('');
+                if (/^[a-z]{2}$/.test(flagCode)) {
+                    const image = element('img');
+                    image.src = `assets/flags/${flagCode}.svg`;
+                    image.alt = '';
+                    image.setAttribute('aria-hidden', 'true');
+                    image.loading = 'lazy';
+                    image.width = 30;
+                    image.height = 22;
+                    image.addEventListener('error', () => {
+                        image.replaceWith(element('span', 'professional-country-flag-fallback', country.flag || country.name.slice(0, 2).toUpperCase()));
+                    }, { once: true });
+                    flag.append(image);
+                } else {
+                    flag.append(element('span', 'professional-country-flag-fallback', country.flag || country.name.slice(0, 2).toUpperCase()));
+                }
                 const details = element('div');
                 details.append(element('div', 'professional-country-name', country.name));
                 details.append(element('div', 'professional-country-types', country.visaTypes.map(type => ({
@@ -207,15 +230,19 @@
         appId.required = true;
         appId.placeholder = 'Application ID';
         appId.setAttribute('aria-label', 'Application ID');
+        appId.autocomplete = 'off';
         const email = element('input');
         email.name = 'email';
         email.type = 'email';
         email.required = true;
         email.placeholder = 'Registered email address';
         email.setAttribute('aria-label', 'Registered email address');
+        email.autocomplete = 'email';
         const button = element('button', 'btn btn-primary', 'Track status');
         button.type = 'submit';
         const result = element('div', 'professional-track-result');
+        result.setAttribute('role', 'status');
+        result.setAttribute('aria-live', 'polite');
         form.append(appId, email, button);
         form.addEventListener('submit', event => {
             event.preventDefault();
@@ -330,9 +357,13 @@
             if (safeLink(partner.imageUrl)) {
                 const image = element('img', 'professional-partner-image');
                 image.src = safeLink(partner.imageUrl);
-                image.alt = '';
+                image.alt = `${partner.name} logo`;
                 image.loading = 'lazy';
+                image.addEventListener('error', () => image.remove(), { once: true });
                 card.append(image);
+            }
+            if (/750\+/i.test(partner.description)) {
+                card.append(element('strong', 'professional-partner-highlight', '750+ universities'));
             }
             card.append(element('small', '', partner.category), element('h3', '', partner.name), element('p', '', partner.description), element('span', '', new URL(safeLink(partner.url) || window.location.href).hostname.replace(/^www\./, '')));
             const link = makeLink(partner.url, 'Visit institution website', '');

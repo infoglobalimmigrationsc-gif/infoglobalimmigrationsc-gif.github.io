@@ -1,0 +1,30 @@
+function migrateHomepageContent(content, defaults) {
+    const migrated = JSON.parse(JSON.stringify(content));
+    if (!migrated.hero.imageUrl) migrated.hero.imageUrl = defaults.hero.imageUrl;
+
+    const seededPartners = defaults.partners.items.filter(partner =>
+        ['edvoy', 'gedu global education'].includes(partner.name.toLowerCase())
+    );
+    seededPartners.forEach(seed => {
+        const existing = migrated.partners.items.find(partner =>
+            partner.name.trim().toLowerCase() === seed.name.toLowerCase()
+        );
+        if (!existing) {
+            migrated.partners.items.push({ ...seed });
+        } else if (!existing.imageUrl) {
+            existing.imageUrl = seed.imageUrl;
+        }
+    });
+    const featuredNames = seededPartners.map(partner => partner.name.toLowerCase());
+    migrated.partners.items = [
+        ...seededPartners.map(seed => migrated.partners.items.find(partner =>
+            partner.name.trim().toLowerCase() === seed.name.toLowerCase()
+        )),
+        ...migrated.partners.items.filter(partner =>
+            !featuredNames.includes(partner.name.trim().toLowerCase())
+        )
+    ];
+    return migrated;
+}
+
+module.exports = { migrateHomepageContent };

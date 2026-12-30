@@ -2145,13 +2145,16 @@
         // ============================================================
         async function apiFetch(endpoint, options = {}) {
             try {
+                const headers = {
+                    'Authorization': `Bearer ${adminToken}`,
+                    ...(options.headers || {})
+                };
+                if (!(options.body instanceof FormData)) {
+                    headers['Content-Type'] = 'application/json';
+                }
                 const response = await fetch(`${API_URL}/admin/${endpoint}`, {
                     ...options,
-                    headers: {
-                        'Authorization': `Bearer ${adminToken}`,
-                        'Content-Type': 'application/json',
-                        ...(options.headers || {})
-                    }
+                    headers
                 });
                 
                 // Check if response is JSON
