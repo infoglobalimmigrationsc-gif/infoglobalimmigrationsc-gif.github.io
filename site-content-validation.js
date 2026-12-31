@@ -150,7 +150,8 @@ function normalizeSiteContent(input) {
             }),
             universities: rows(source.partners && source.partners.universities, 'partners.universities', 100, {
                 name: { maxLength: 180 },
-                country: { maxLength: 100 }
+                country: { maxLength: 100 },
+                imageUrl: { type: 'url', maxLength: 2048, optional: true }
             })
         },
         process: {

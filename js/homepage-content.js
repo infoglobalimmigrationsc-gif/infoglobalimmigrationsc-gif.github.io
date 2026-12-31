@@ -390,7 +390,21 @@
             const sub = element('div', 'professional-universities');
             sub.append(sectionHeading('Universities our clients explore', 'Institution names are listed for reference. Confirm admission requirements and programmes directly with each university.'));
             const list = element('div', 'professional-university-list');
-            content.partners.universities.forEach(university => list.append(element('span', '', `${university.name} · ${university.country}`)));
+            content.partners.universities.forEach(university => {
+                const card = element('article', 'professional-university-card');
+                if (safeLink(university.imageUrl)) {
+                    const logo = element('img', 'professional-university-logo');
+                    logo.src = safeLink(university.imageUrl);
+                    logo.alt = `${university.name} logo`;
+                    logo.loading = 'lazy';
+                    logo.addEventListener('error', () => logo.remove(), { once: true });
+                    card.append(logo);
+                }
+                const details = element('div', 'professional-university-details');
+                details.append(element('strong', '', university.name), element('span', '', university.country));
+                card.append(details);
+                list.append(card);
+            });
             sub.append(list);
             container.append(sub);
         }

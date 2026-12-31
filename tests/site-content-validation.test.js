@@ -56,16 +56,27 @@ test('accepts an editable hero image path and rejects unsafe hero image URLs', (
     assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
 });
 
+test('supports optional university logo uploads and validates their URLs', () => {
+    const content = validContent();
+    content.partners.universities[0].imageUrl = 'assets/universities/tru.png';
+    assert.equal(normalizeSiteContent(content).partners.universities[0].imageUrl, 'assets/universities/tru.png');
+
+    content.partners.universities[0].imageUrl = 'javascript:alert(1)';
+    assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
+});
+
 test('accepts existing saved content that predates optional photos', () => {
     const content = validContent();
     delete content.hero.imageUrl;
     delete content.stories[0].imageUrl;
     delete content.team[0].imageUrl;
     delete content.partners.items[0].imageUrl;
+    delete content.partners.universities[0].imageUrl;
 
     const normalized = normalizeSiteContent(content);
     assert.equal(normalized.hero.imageUrl, '');
     assert.equal(normalized.stories[0].imageUrl, '');
     assert.equal(normalized.team[0].imageUrl, '');
     assert.equal(normalized.partners.items[0].imageUrl, '');
+    assert.equal(normalized.partners.universities[0].imageUrl, '');
 });

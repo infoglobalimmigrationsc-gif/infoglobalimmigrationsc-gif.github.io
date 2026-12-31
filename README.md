@@ -2,10 +2,10 @@
 
 ## Homepage content and admin workflows
 
-- Sign in to `/admin/login.html` and open **Homepage content** to edit the public homepage. The editor stores structured JSON; edit the content fields and press **Save homepage** to publish them through the API.
+- Sign in to `/admin/login.html` and open **Homepage content** to edit the public homepage. Choose a section, update its fields and list items, then press **Save changes** to publish them through the API; no code editing is required.
 - Free and paid appointment calendar URLs are in `booking.freeUrl` and `booking.paidUrl`.
 - Hero imagery, news items, statistics, services, destinations, partners, testimonials, founder message, team, newsletter copy, and fraud-report copy are editable from that same content editor.
-- Image URL fields include an upload control for JPG, PNG, and WebP files (up to 5 MB); after upload, save the homepage to publish the image. The Edvoy and GEDU partner logos are included in the public assets.
+- Image URL fields—including university logos—include an upload control for JPG, PNG, and WebP files (up to 5 MB); after upload, save the homepage to publish the image. The Edvoy and GEDU partner logos are included in the public assets.
 - Existing saved homepage content is upgraded once to add the editable hero image and the Edvoy/GEDU partner entries; the partner list remains editable afterward.
 - **Newsletter subscribers** lists signups and allows an admin to reactivate or unsubscribe an address.
 - **Fraud reports** is the confidential review queue; admins can update a report's review status.

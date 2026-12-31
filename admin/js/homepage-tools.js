@@ -1,6 +1,22 @@
 (function () {
     'use strict';
     let homepageContentState = null;
+    const contentLabels = {
+        booking: 'Appointment links',
+        hero: 'Hero section',
+        stats: 'Homepage statistics',
+        about: 'About section',
+        news: 'Latest news',
+        services: 'Services',
+        destinations: 'Destinations',
+        partners: 'Partners & universities',
+        process: 'Application process',
+        stories: 'Client stories',
+        founder: 'Founder message',
+        team: 'Team members',
+        newsletter: 'Newsletter',
+        fraud: 'Fraud reporting'
+    };
 
     function api(path, options) {
         return apiFetch(path, options || {});
@@ -67,6 +83,8 @@
         const style = document.createElement('style');
         style.textContent = `
             .homepage-editor-select{max-width:420px;margin:12px 0 18px}
+            .homepage-editor-label{display:block;margin-top:18px;color:rgba(255,255,255,.9);font-size:.9rem;font-weight:650}
+            .homepage-editor-help{color:rgba(255,255,255,.72);line-height:1.6;margin:0 0 12px}
             .homepage-editor-group{border:1px solid rgba(255,255,255,.13);border-radius:10px;padding:14px 16px;margin:10px 0;background:rgba(255,255,255,.035)}
             .homepage-editor-group>summary{cursor:pointer;color:#fff;font-weight:650}
             .homepage-editor-fields{padding-top:12px}
@@ -84,36 +102,28 @@
         header.append(make('h1', '', 'Homepage content & booking links'));
         const reload = button('Reload', 'btn-outline', loadHomepageContent);
         header.append(reload);
-        const description = make('p', '', 'Choose a content area to edit. Update text, links, photos, and list items, then save to publish the homepage. Lists support adding and removing entries.');
-        description.style.cssText = 'color:rgba(255,255,255,.72);line-height:1.6;margin:0 0 16px;';
+        const description = make('p', 'homepage-editor-help', 'Choose a website section, update its fields, add or remove list items, and upload photos. Press Save changes to publish—no code editing is needed.');
+        const categoryLabel = make('label', 'homepage-editor-label', 'Section to edit');
         const category = document.createElement('select');
         category.id = 'homepageContentCategory';
         category.className = 'glass-input homepage-editor-select';
         category.setAttribute('aria-label', 'Homepage content area');
+        categoryLabel.htmlFor = category.id;
         const fields = make('div');
         fields.id = 'homepageContentFields';
-        const advanced = document.createElement('details');
-        advanced.className = 'homepage-editor-group';
-        const advancedSummary = make('summary', '', 'Advanced: edit full homepage content JSON');
-        const editor = document.createElement('textarea');
-        editor.id = 'homepageContentJson';
-        editor.spellcheck = false;
-        editor.setAttribute('aria-label', 'Advanced homepage content JSON');
-        editor.style.cssText = 'display:block;width:100%;min-height:45vh;margin-top:12px;padding:16px;border:1px solid rgba(255,255,255,.15);border-radius:10px;background:#111827;color:#f8fafc;font:13px/1.6 Consolas,monospace;resize:vertical;tab-size:2;';
-        advanced.append(advancedSummary, editor);
         const feedback = make('p');
         feedback.id = 'homepageContentFeedback';
         feedback.setAttribute('role', 'status');
         feedback.style.cssText = 'color:rgba(255,255,255,.8);min-height:24px;margin-top:12px;';
         const actions = make('div');
         actions.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;margin-top:12px;';
-        actions.append(button('Save homepage', 'btn-primary', saveHomepageContent));
-        section.append(style, header, description, category, fields, advanced, actions, feedback);
+        actions.append(button('Save changes', 'btn-primary', saveHomepageContent));
+        section.append(style, header, description, categoryLabel, category, fields, actions, feedback);
         category.addEventListener('change', renderSelectedHomepageFields);
     }
 
     function displayLabel(value) {
-        return value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ')
+        return contentLabels[value] || value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ')
             .replace(/\b\w/g, character => character.toUpperCase());
     }
 
@@ -134,11 +144,6 @@
         return '';
     }
 
-    function syncAdvancedEditor() {
-        const editor = document.getElementById('homepageContentJson');
-        if (editor && homepageContentState) editor.value = JSON.stringify(homepageContentState, null, 2);
-    }
-
     function renderHomepageField(value, path, key, parent) {
         if (Array.isArray(value)) {
             if (value.every(item => typeof item === 'string') &&
@@ -151,7 +156,6 @@
                 input.addEventListener('input', () => {
                     const parts = key === 'paragraphs' ? input.value.split(/\r?\n/) : input.value.split(',');
                     setAtPath(path, parts.map(item => item.trim()).filter(Boolean));
-                    syncAdvancedEditor();
                 });
                 wrapper.append(input);
                 parent.append(wrapper);
@@ -164,7 +168,6 @@
             listHeader.append(make('strong', '', `${displayLabel(key)} (${value.length})`));
             const add = button('Add item', 'btn-outline', () => {
                 value.push(blankLike(value[0] || {}));
-                syncAdvancedEditor();
                 renderSelectedHomepageFields();
             });
             listHeader.append(add);
@@ -179,7 +182,6 @@
                 const body = make('div', 'homepage-editor-row-body');
                 const deleteButton = button('Remove item', 'btn-danger', () => {
                     value.splice(index, 1);
-                    syncAdvancedEditor();
                     renderSelectedHomepageFields();
                 });
                 body.append(deleteButton);
@@ -220,7 +222,6 @@
         input.value = value === undefined || value === null ? '' : String(value);
         input.addEventListener('input', () => {
             setAtPath(path, input.value);
-            syncAdvancedEditor();
             if (isImageUrl) updateImagePreview();
             if (path.length > 1 && path[path.length - 1] === 'title') {
                 const summary = wrapper.closest('.homepage-editor-row')?.querySelector(':scope > summary');
@@ -287,14 +288,13 @@
     }
 
     async function loadHomepageContent() {
-        const editor = document.getElementById('homepageContentJson');
+        const fields = document.getElementById('homepageContentFields');
         const feedback = document.getElementById('homepageContentFeedback');
-        if (!editor) return;
+        if (!fields) return;
         if (feedback) feedback.textContent = 'Loading homepage content…';
         try {
             const result = await api('site-content');
             homepageContentState = result.content;
-            editor.value = JSON.stringify(homepageContentState, null, 2);
             const category = document.getElementById('homepageContentCategory');
             if (category) {
                 category.replaceChildren();
@@ -312,19 +312,15 @@
     }
 
     async function saveHomepageContent() {
-        const editor = document.getElementById('homepageContentJson');
         const feedback = document.getElementById('homepageContentFeedback');
-        if (!editor) return;
+        if (!document.getElementById('homepageContentFields')) return;
         try {
-            const advanced = editor.closest('details');
-            if (advanced && advanced.open) homepageContentState = JSON.parse(editor.value);
             if (!homepageContentState) throw new Error('Load homepage content before saving.');
             if (feedback) feedback.textContent = 'Saving homepage content…';
             const result = await api('site-content', { method: 'PUT', body: JSON.stringify({ content: homepageContentState }) });
             homepageContentState = result.content;
-            editor.value = JSON.stringify(homepageContentState, null, 2);
             renderSelectedHomepageFields();
-            if (feedback) feedback.textContent = 'Homepage content saved. Refresh the public site to see the update.';
+            if (feedback) feedback.textContent = 'Changes saved and published. Refresh the public homepage to see them.';
             if (typeof showToast === 'function') showToast('Homepage content saved.', 'success');
         } catch (error) {
             if (feedback) feedback.textContent = `Could not save content: ${error.message}`;

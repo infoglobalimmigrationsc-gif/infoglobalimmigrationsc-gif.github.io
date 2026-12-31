@@ -167,8 +167,12 @@ body .section { padding: clamp(64px, 7.5vw, 104px) 0; }
 .professional-partner-card h3 { font-size: 1.15rem; }
 .professional-partnerships, .professional-universities { margin-top: 48px; }
 .professional-partnerships-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.professional-university-list { display: flex; flex-wrap: wrap; gap: 9px; }
-.professional-university-list span { padding: 9px 12px; border: 1px solid var(--brand-border); border-radius: 6px; color: #4a515d; background: #fff; font-size: .84rem; }
+.professional-university-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.professional-university-card { display: flex; min-width: 0; min-height: 92px; align-items: center; gap: 13px; padding: 14px; border: 1px solid var(--brand-border); border-radius: 8px; background: #fff; }
+.professional-university-logo { width: 58px; height: 48px; flex: 0 0 58px; object-fit: contain; }
+.professional-university-details { display: grid; gap: 4px; min-width: 0; }
+.professional-university-details strong { color: var(--brand-ink); font-size: .9rem; line-height: 1.4; }
+.professional-university-details span { color: var(--brand-muted); font-size: .8rem; }
 .professional-testimonials { background: #fff; }
 .professional-testimonials .professional-card { display: flex; flex-direction: column; min-height: 100%; }
 .professional-testimonial-quote { margin: 0; color: #424a56; font-size: .98rem; line-height: 1.8; }
@@ -200,12 +204,12 @@ body .section { padding: clamp(64px, 7.5vw, 104px) 0; }
 .contact-form .form-control { min-height: 46px; border: 1px solid #d9dde3; border-radius: 6px; }
 .contact-form textarea.form-control { min-height: 130px; }
 .contact-form .btn-primary { min-height: 48px; border-radius: 6px; }
-footer { background: #20232a; border-top: 3px solid var(--brand-red); color: rgba(255,255,255,.78); }
+footer { background: var(--brand-red-dark); border-top: 3px solid var(--brand-red); color: #fff; }
 footer .footer-container { gap: 34px; padding: 54px 0 38px; }
 footer .footer-col h3 { color: #fff; font-size: 1rem; letter-spacing: .01em; }
-footer .footer-col p, footer .footer-links a { color: rgba(255,255,255,.7); line-height: 1.75; }
+footer .footer-col p, footer .footer-links a { color: #fff; line-height: 1.75; }
 footer .footer-links a:hover, footer .social-links a:hover { color: #fff; }
-footer .footer-bottom { border-top: 1px solid rgba(255,255,255,.14); color: rgba(255,255,255,.62); }
+footer .footer-bottom { border-top: 1px solid rgba(255,255,255,.22); color: #fff; }
 #fraudModal { backdrop-filter: blur(5px); }
 #fraudModal > div { border: 1px solid var(--brand-border); border-radius: var(--brand-radius); }
 #fraudModal .form-step input, #fraudModal .form-step textarea, #fraudModal .form-step select { border-radius: 7px !important; }
