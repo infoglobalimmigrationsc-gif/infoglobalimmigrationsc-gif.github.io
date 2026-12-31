@@ -17,6 +17,18 @@
         newsletter: 'Newsletter',
         fraud: 'Fraud reporting'
     };
+    const listItemTemplates = {
+        stats: { value: '', label: '' },
+        news: { date: '', category: '', title: '', url: '' },
+        services: { title: '', description: '', icon: '' },
+        countries: { name: '', flag: '', continent: '', visaTypes: [], note: '' },
+        items: { name: '', category: '', description: '', url: '', imageUrl: '' },
+        partnerships: { name: '', location: '', description: '', offer: '', url: '' },
+        universities: { name: '', country: '', imageUrl: '' },
+        steps: { title: '', description: '' },
+        stories: { quote: '', name: '', detail: '', imageUrl: '' },
+        team: { name: '', role: '', description: '', imageUrl: '' }
+    };
 
     function api(path, options) {
         return apiFetch(path, options || {});
@@ -94,7 +106,8 @@
             .homepage-editor-field textarea{min-height:84px;resize:vertical;line-height:1.55}
             .homepage-editor-list{margin:8px 0 15px}
             .homepage-editor-row{border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:10px 12px;margin:8px 0;background:rgba(0,0,0,.1)}
-            .homepage-editor-row>summary{cursor:pointer;color:rgba(255,255,255,.9);font-size:.88rem;font-weight:600}
+            .homepage-editor-row>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;color:rgba(255,255,255,.9);font-size:.88rem;font-weight:600}
+            .homepage-editor-row-hint{flex:0 0 auto;color:rgba(255,255,255,.62);font-size:.76rem;font-weight:500}
             .homepage-editor-row-body{padding-top:6px}
         `;
         style.id = 'homepageToolsStyles';
@@ -167,7 +180,15 @@
             listHeader.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 8px;color:rgba(255,255,255,.85);';
             listHeader.append(make('strong', '', `${displayLabel(key)} (${value.length})`));
             const add = button('Add item', 'btn-outline', () => {
-                value.push(blankLike(value[0] || {}));
+                const template = value[0] || listItemTemplates[key];
+                if (!template) {
+                    const message = `Cannot add a ${displayLabel(key)} entry because its fields are not configured.`;
+                    const feedback = document.getElementById('homepageContentFeedback');
+                    if (feedback) feedback.textContent = message;
+                    if (typeof showToast === 'function') showToast(message, 'error');
+                    return;
+                }
+                value.push(blankLike(template));
                 renderSelectedHomepageFields();
             });
             listHeader.append(add);
@@ -175,10 +196,20 @@
             value.forEach((item, index) => {
                 const row = document.createElement('details');
                 row.className = 'homepage-editor-row';
-                const title = item && typeof item === 'object'
-                    ? (item.title || item.name || item.label || item.value || `Item ${index + 1}`)
-                    : `Item ${index + 1}`;
-                const summary = make('summary', '', String(title));
+                const summaryKey = item && typeof item === 'object'
+                    ? ['title', 'name', 'label', 'value'].find(field => Object.prototype.hasOwnProperty.call(item, field))
+                    : null;
+                const fallbackTitle = `Item ${index + 1}`;
+                const title = summaryKey ? item[summaryKey] || fallbackTitle : fallbackTitle;
+                const summary = document.createElement('summary');
+                const summaryLabel = make('span', 'homepage-editor-row-title', String(title));
+                const rowHint = make('span', 'homepage-editor-row-hint');
+                row.open = ['team', 'stories'].includes(key) || index === 0 || index === value.length - 1;
+                rowHint.textContent = row.open ? 'Editing' : 'Click to edit';
+                summary.append(summaryLabel, rowHint);
+                row.addEventListener('toggle', () => {
+                    rowHint.textContent = row.open ? 'Editing' : 'Click to edit';
+                });
                 const body = make('div', 'homepage-editor-row-body');
                 const deleteButton = button('Remove item', 'btn-danger', () => {
                     value.splice(index, 1);
@@ -223,8 +254,8 @@
         input.addEventListener('input', () => {
             setAtPath(path, input.value);
             if (isImageUrl) updateImagePreview();
-            if (path.length > 1 && path[path.length - 1] === 'title') {
-                const summary = wrapper.closest('.homepage-editor-row')?.querySelector(':scope > summary');
+            if (['title', 'name', 'label', 'value'].includes(path[path.length - 1])) {
+                const summary = wrapper.closest('.homepage-editor-row')?.querySelector('.homepage-editor-row-title');
                 if (summary) summary.textContent = input.value || `Item ${Number(path[path.length - 2]) + 1}`;
             }
         });

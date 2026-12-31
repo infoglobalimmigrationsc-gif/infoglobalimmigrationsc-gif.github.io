@@ -6,6 +6,7 @@
 - Free and paid appointment calendar URLs are in `booking.freeUrl` and `booking.paidUrl`.
 - Hero imagery, news items, statistics, services, destinations, partners, testimonials, founder message, team, newsletter copy, and fraud-report copy are editable from that same content editor.
 - Image URL fields—including university logos—include an upload control for JPG, PNG, and WebP files (up to 5 MB); after upload, save the homepage to publish the image. The Edvoy and GEDU partner logos are included in the public assets.
+- Team and client-story entries open for editing automatically. Partner and university rows are labeled **Click to edit**, and newly added rows open with their editable fields.
 - Existing saved homepage content is upgraded once to add the editable hero image and the Edvoy/GEDU partner entries; the partner list remains editable afterward.
 - **Newsletter subscribers** lists signups and allows an admin to reactivate or unsubscribe an address.
 - **Fraud reports** is the confidential review queue; admins can update a report's review status.
