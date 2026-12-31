@@ -109,6 +109,7 @@
             .homepage-editor-row>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;color:rgba(255,255,255,.9);font-size:.88rem;font-weight:600}
             .homepage-editor-row-hint{flex:0 0 auto;color:rgba(255,255,255,.62);font-size:.76rem;font-weight:500}
             .homepage-editor-row-body{padding-top:6px}
+            .homepage-editor-error{color:#ffb3b3}
         `;
         style.id = 'homepageToolsStyles';
         const header = make('div', 'section-header');
@@ -136,7 +137,8 @@
     }
 
     function displayLabel(value) {
-        return contentLabels[value] || value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ')
+        const label = String(value);
+        return contentLabels[label] || label.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ')
             .replace(/\b\w/g, character => character.toUpperCase());
     }
 
@@ -204,7 +206,8 @@
                 const summary = document.createElement('summary');
                 const summaryLabel = make('span', 'homepage-editor-row-title', String(title));
                 const rowHint = make('span', 'homepage-editor-row-hint');
-                row.open = ['team', 'stories'].includes(key) || index === 0 || index === value.length - 1;
+                row.open = ['items', 'partnerships', 'universities', 'stories', 'team'].includes(key) ||
+                    index === 0 || index === value.length - 1;
                 rowHint.textContent = row.open ? 'Editing' : 'Click to edit';
                 summary.append(summaryLabel, rowHint);
                 row.addEventListener('toggle', () => {
@@ -269,7 +272,7 @@
             picker.setAttribute('aria-label', `Choose ${displayLabel(key).toLowerCase()} file`);
             const upload = button('Upload image', 'btn-outline', () => picker.click());
             const preview = document.createElement('img');
-            preview.alt = `${displayLabel(path[path.length - 2] || key)} preview`;
+            preview.alt = `${displayLabel(key)} preview`;
             preview.hidden = true;
             preview.style.cssText = 'display:block;max-width:min(100%,320px);max-height:150px;margin-top:10px;border-radius:8px;background:#fff;object-fit:contain;';
             const updateImagePreview = () => {
@@ -315,7 +318,16 @@
         if (!category || !fields || !homepageContentState) return;
         fields.replaceChildren();
         const key = category.value;
-        renderHomepageField(homepageContentState[key], [key], key, fields);
+        try {
+            renderHomepageField(homepageContentState[key], [key], key, fields);
+            return true;
+        } catch (error) {
+            console.error(`Could not render homepage section "${key}":`, error);
+            fields.replaceChildren(make('p', 'homepage-editor-error', `Could not display this section: ${error.message}`));
+            const feedback = document.getElementById('homepageContentFeedback');
+            if (feedback) feedback.textContent = `Could not display ${displayLabel(key)}. Reload the content and try again.`;
+            return false;
+        }
     }
 
     async function loadHomepageContent() {
@@ -327,6 +339,7 @@
             const result = await api('site-content');
             homepageContentState = result.content;
             const category = document.getElementById('homepageContentCategory');
+            let fieldsRendered;
             if (category) {
                 category.replaceChildren();
                 Object.keys(homepageContentState).forEach(key => {
@@ -334,9 +347,13 @@
                     option.value = key;
                     category.append(option);
                 });
-                renderSelectedHomepageFields();
+                fieldsRendered = renderSelectedHomepageFields();
             }
-            if (feedback) feedback.textContent = result.updatedAt ? `Last saved: ${new Date(result.updatedAt).toLocaleString()}` : 'Showing starter content. Save to publish your first version.';
+            if (feedback) {
+                const savedMessage = result.updatedAt ? `Last saved: ${new Date(result.updatedAt).toLocaleString()}` : 'Showing starter content. Save to publish your first version.';
+                const sectionName = category ? displayLabel(category.value) : 'the selected section';
+                feedback.textContent = fieldsRendered === false ? `Could not display ${sectionName}. Reload the content and try again.` : savedMessage;
+            }
         } catch (error) {
             if (feedback) feedback.textContent = `Could not load content: ${error.message}`;
         }
@@ -350,8 +367,10 @@
             if (feedback) feedback.textContent = 'Saving homepage content…';
             const result = await api('site-content', { method: 'PUT', body: JSON.stringify({ content: homepageContentState }) });
             homepageContentState = result.content;
-            renderSelectedHomepageFields();
-            if (feedback) feedback.textContent = 'Changes saved and published. Refresh the public homepage to see them.';
+            const fieldsRendered = renderSelectedHomepageFields();
+            if (feedback) feedback.textContent = fieldsRendered === false
+                ? 'Changes saved, but this section could not be displayed. Reload the content to try again.'
+                : 'Changes saved and published. Refresh the public homepage to see them.';
             if (typeof showToast === 'function') showToast('Homepage content saved.', 'success');
         } catch (error) {
             if (feedback) feedback.textContent = `Could not save content: ${error.message}`;

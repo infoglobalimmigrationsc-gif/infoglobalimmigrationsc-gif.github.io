@@ -4621,7 +4621,11 @@ app.get('/api/opportunities', async (req, res) => {
         if (country) query.country = country;
         if (degree_level) query.degree_level = degree_level;
         if (field) query.field = { $regex: field, $options: 'i' };
-        if (status) query.status = status;
+        if (status === 'published') {
+            query.$or = [{ status: 'published' }, { status: { $exists: false } }, { status: null }];
+        } else if (status) {
+            query.status = status;
+        }
         
         let cursor = db.collection('opportunities').find(query).sort({ created_at: -1 });
         if (limit) cursor = cursor.limit(parseInt(limit));
@@ -4772,26 +4776,143 @@ app.get('/api/cost-estimate/:opportunityId', async (req, res) => {
     }
 });
 
+app.get('/api/cost-estimate/programme/:programmeId', async (req, res) => {
+    try {
+        if (!ObjectId.isValid(req.params.programmeId)) {
+            return res.status(400).json({ success: false, message: 'Invalid programme ID' });
+        }
+
+        const programme = await db.collection('programmes').findOne({
+            _id: new ObjectId(req.params.programmeId)
+        });
+        if (!programme || ['inactive', 'archived', 'draft'].includes(String(programme.status || '').toLowerCase())) {
+            return res.status(404).json({ success: false, message: 'Active programme not found' });
+        }
+
+        const tuition = Number(programme.tuition);
+        if (!Number.isFinite(tuition) || tuition <= 0) {
+            return res.status(422).json({ success: false, message: 'Tuition is not available for this programme' });
+        }
+
+        const estimate = {
+            tuition,
+            registration_fee: 0,
+            scholarship_deduction: 0,
+            accommodation: 0,
+            living_expenses: 0,
+            health_insurance: 0,
+            visa_fee: 0,
+            flight_estimate: 0,
+            gisc_service_fee: 0,
+            other_fees: 0,
+            currency: programme.currency || 'USD',
+            calculated_at: new Date(),
+            source_date: programme.source_date || null,
+            total: tuition
+        };
+
+        res.json({
+            success: true,
+            estimate,
+            opportunity: {
+                name: programme.name,
+                institution: programme.institution,
+                country: programme.country
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
 // ============================================================
 // SERVICE REQUESTS - PUBLIC
 // ============================================================
 app.post('/api/service-requests', async (req, res) => {
     try {
-        const { uid, service_category, service_name, description } = req.body;
+        const { uid, service_category, service_name, description, catalog_type, catalog_id } = req.body;
         if (!uid || !service_category || !service_name) {
             return res.status(400).json({ success: false, message: 'uid, service_category, and service_name are required' });
         }
         
-        const user = await db.collection('users').findOne({ uid: uid });
+        const userQuery = ObjectId.isValid(uid)
+            ? { $or: [{ uid }, { _id: new ObjectId(uid) }] }
+            : { uid };
+        const user = await db.collection('users').findOne(userQuery);
         if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+
+        let catalogSelection = null;
+        if (catalog_type || catalog_id) {
+            const catalogCollections = {
+                opportunity: 'opportunities',
+                university: 'universities',
+                programme: 'programmes'
+            };
+            const collectionName = catalogCollections[catalog_type];
+            if (!collectionName || !ObjectId.isValid(catalog_id)) {
+                return res.status(400).json({ success: false, message: 'A valid catalogue type and item ID are required' });
+            }
+
+            const item = await db.collection(collectionName).findOne({ _id: new ObjectId(catalog_id) });
+            if (!item) return res.status(404).json({ success: false, message: 'Catalogue item not found' });
+
+            const itemStatus = String(item.status || '').toLowerCase();
+            if ((catalog_type === 'opportunity' && itemStatus && itemStatus !== 'published') ||
+                (catalog_type !== 'opportunity' && ['inactive', 'archived', 'draft'].includes(itemStatus))) {
+                return res.status(409).json({ success: false, message: 'This catalogue item is not currently available for application requests' });
+            }
+
+            const programme = catalog_type === 'opportunity'
+                ? (item.programme || item.title || '')
+                : catalog_type === 'programme' ? item.name || '' : '';
+            const institution = catalog_type === 'university'
+                ? item.name || ''
+                : item.institution || '';
+            const tuition = Number(item.tuition);
+
+            catalogSelection = {
+                type: catalog_type,
+                id: item._id.toString(),
+                name: item.name || item.title || programme || institution,
+                institution,
+                programme,
+                country: item.country || '',
+                degree: item.degree_level || item.degree || '',
+                tuition: Number.isFinite(tuition) && tuition >= 0 ? tuition : null,
+                currency: item.currency || 'USD',
+                source: 'GISC catalogue',
+                source_date: item.source_date || null
+            };
+
+            const existingRequest = await db.collection('service_requests').findOne({
+                uid,
+                'catalog_selection.type': catalog_type,
+                'catalog_selection.id': catalogSelection.id,
+                status: { $in: ['pending', 'in_review', 'approved'] }
+            });
+            if (existingRequest) {
+                return res.status(409).json({
+                    success: false,
+                    message: 'You already have an active request for this catalogue item',
+                    requestId: existingRequest._id
+                });
+            }
+        }
+
+        const requestName = catalogSelection
+            ? `Application support: ${catalogSelection.programme || catalogSelection.institution || catalogSelection.name}`
+            : service_name;
         
         const serviceRequest = {
             uid: uid,
-            user_name: user.name || 'Unknown',
+            user_name: user.name || user.fullName || 'Unknown',
             user_email: user.email || '',
             service_category: service_category,
-            service_name: service_name,
-            description: description || '',
+            service_name: requestName,
+            description: catalogSelection
+                ? 'Applicant requested GISC application guidance for this catalogue selection.'
+                : description || '',
+            ...(catalogSelection ? { catalog_selection: catalogSelection } : {}),
             status: 'pending',
             price: 0,
             created_at: new Date(),
@@ -4808,7 +4929,7 @@ app.post('/api/service-requests', async (req, res) => {
         const notification = {
             id: result.insertedId.toString(),
             title: 'Service Request Submitted',
-            message: `Your request for "${service_name}" has been submitted and is pending review.`,
+            message: `Your request for "${requestName}" has been submitted and is pending review.`,
             read: false,
             createdAt: new Date().toISOString()
         };

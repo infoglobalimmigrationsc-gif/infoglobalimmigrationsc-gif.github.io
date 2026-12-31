@@ -1067,6 +1067,10 @@
       <div id="universities-section" class="dashboard-section">
         <h2 class="section-title"><i class="fas fa-university"></i> Universities</h2>
         <p class="section-subtitle">Explore institutions in our network</p>
+        <p class="disclaimer">
+          Edvoy Edge is a partner login portal, not a public catalogue feed. The listings here are managed by GISC until an authorized Edvoy feed is available.
+          <a href="https://edge.edvoy.com/search" target="_blank" rel="noopener noreferrer" style="color: white; text-decoration: underline;">Open Edvoy Edge</a>
+        </p>
         
         <div class="filter-bar">
           <select id="uniCountryFilter" onchange="loadUniversities()">
@@ -1127,7 +1131,7 @@
       <!-- APPLICATIONS SECTION -->
       <div id="applications-section" class="dashboard-section">
         <h2 class="section-title"><i class="fas fa-file-alt"></i> My Applications</h2>
-        <p class="section-subtitle">Track all your applications in one place</p>
+        <p class="section-subtitle">Track your application-support requests. Requests are sent to GISC staff for review, not directly to Edvoy or a university.</p>
         
         <div id="myApplicationsList">
           <div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Loading applications...</p></div>
@@ -1140,16 +1144,16 @@
         <p class="section-subtitle">Estimate the total cost of your study pathway</p>
         
         <div style="margin-bottom: 20px;">
-          <label style="color: white; display: block; margin-bottom: 8px;">Select an opportunity to estimate costs:</label>
+          <label style="color: white; display: block; margin-bottom: 8px;">Select a programme or opportunity with fee data:</label>
           <select id="costOpportunitySelect" class="form-control" style="max-width: 400px;" onchange="calculateCost()">
-            <option value="">-- Select Opportunity --</option>
+            <option value="">-- Select Programme or Opportunity --</option>
           </select>
         </div>
         
         <div id="costEstimateResult" style="display: none;">
           <div class="cost-breakdown" id="costBreakdown"></div>
           <div class="cost-total">
-            <div class="label">Estimated First-Year Budget</div>
+            <div class="label">Total of Listed Costs</div>
             <div class="value" id="costTotal">$0</div>
             <div style="color: rgba(255,255,255,0.4); font-size: 0.7rem; margin-top: 5px;">All figures are estimates. Actual costs may vary.</div>
           </div>
@@ -1161,7 +1165,7 @@
         </div>
         
         <div class="disclaimer">
-          <i class="fas fa-info-circle"></i> Estimated costs are based on available information and may not reflect actual expenses. Always verify with the institution.
+          <i class="fas fa-info-circle"></i> Estimates use fee data saved in the GISC catalogue; they are not live Edvoy quotations. Confirm current fees and additional expenses with the institution.
         </div>
       </div>
       
@@ -1586,6 +1590,7 @@
           console.error('Error parsing MongoDB user data:', e);
         }
       }
+
       return false;
     }
     
@@ -2913,13 +2918,65 @@ Amount: $${parsedAmount.toFixed(2)}
     // ============================================================
     // OPPORTUNITIES
     // ============================================================
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[character]));
+    }
+
+    function formatCurrency(amount, currency) {
+      const code = currency || 'USD';
+      const value = Number(amount) || 0;
+      try {
+        return new Intl.NumberFormat(undefined, {
+          style: 'currency',
+          currency: code,
+          maximumFractionDigits: 0
+        }).format(value);
+      } catch (error) {
+        return `${code} ${value.toLocaleString()}`;
+      }
+    }
+
+    function populateCostPlannerOptions() {
+      const select = document.getElementById('costOpportunitySelect');
+      const selectedValue = select.value;
+      const opportunityOptions = allOpportunities
+        .filter(opp => Number(opp.tuition) > 0)
+        .map(opp => `
+        <option value="opportunity:${escapeHtml(opp._id)}">
+          ${escapeHtml(opp.country)} - ${escapeHtml(opp.programme || opp.institution || 'Programme')}
+        </option>
+      `).join('');
+      const programmeOptions = allProgrammes
+        .filter(programme => Number(programme.tuition) > 0)
+        .map(programme => `
+          <option value="programme:${escapeHtml(programme._id)}">
+            ${escapeHtml(programme.name)} - ${escapeHtml(programme.institution || programme.country || 'Programme')}
+          </option>
+        `).join('');
+
+      select.innerHTML = `
+        <option value="">-- Select Programme or Opportunity --</option>
+        ${opportunityOptions ? `<optgroup label="Opportunities">${opportunityOptions}</optgroup>` : ''}
+        ${programmeOptions ? `<optgroup label="Programmes with fee data">${programmeOptions}</optgroup>` : ''}
+      `;
+      if ([...select.options].some(option => option.value === selectedValue)) {
+        select.value = selectedValue;
+      }
+    }
+
     async function loadOpportunities() {
       const list = document.getElementById('opportunitiesList');
       const country = document.getElementById('oppCountryFilter').value;
       const degree = document.getElementById('oppDegreeFilter').value;
       
       try {
-        let url = `${API_URL}/opportunities?limit=50`;
+        let url = `${API_URL}/opportunities?limit=50&status=published`;
         if (country) url += `&country=${encodeURIComponent(country)}`;
         if (degree) url += `&degree_level=${encodeURIComponent(degree)}`;
         
@@ -2927,18 +2984,12 @@ Amount: $${parsedAmount.toFixed(2)}
         if (!response.ok) throw new Error('Failed to load opportunities');
         const result = await response.json();
         allOpportunities = result.opportunities || [];
+        populateCostPlannerOptions();
         
         if (allOpportunities.length === 0) {
           list.innerHTML = '<div class="empty-state"><i class="fas fa-globe-americas"></i><p>No opportunities available. Check back later!</p></div>';
           return;
         }
-        
-        // Populate cost planner dropdown
-        const costSelect = document.getElementById('costOpportunitySelect');
-        costSelect.innerHTML = '<option value="">-- Select Opportunity --</option>' + 
-          allOpportunities.map(opp => 
-            `<option value="${opp._id}">${opp.country} - ${opp.programme || opp.institution || 'Programme'}</option>`
-          ).join('');
         
         list.innerHTML = allOpportunities.map(opp => `
           <div class="opportunity-card">
@@ -2952,10 +3003,10 @@ Amount: $${parsedAmount.toFixed(2)}
             <h4 style="color: white; margin: 8px 0;">${opp.programme || 'Programme'}</h4>
             
             <div class="details-grid">
-              <div class="detail-item"><strong>Tuition</strong>${opp.tuition ? '$' + opp.tuition : 'Varies'}</div>
+              <div class="detail-item"><strong>Tuition</strong>${opp.tuition ? formatCurrency(opp.tuition, opp.currency) : 'Varies'}</div>
               <div class="detail-item"><strong>Scholarship</strong>${opp.scholarship_type || 'Available'}</div>
               <div class="detail-item"><strong>Intake</strong>${opp.intake || 'Contact us'}</div>
-              <div class="detail-item"><strong>Living Cost</strong>${opp.estimated_living_cost ? '$' + opp.estimated_living_cost + '/mo' : 'Varies'}</div>
+              <div class="detail-item"><strong>Living Cost</strong>${opp.estimated_living_cost ? formatCurrency(opp.estimated_living_cost, opp.currency) + '/mo' : 'Varies'}</div>
               <div class="detail-item"><strong>Language</strong>${opp.language_requirement || 'English'}</div>
               <div class="detail-item"><strong>Deadline</strong>${opp.application_deadline ? new Date(opp.application_deadline).toLocaleDateString() : 'Contact us'}</div>
             </div>
@@ -2964,7 +3015,7 @@ Amount: $${parsedAmount.toFixed(2)}
               <button class="btn btn-primary btn-sm" onclick="viewOpportunity('${opp._id}')">
                 <i class="fas fa-eye"></i> View Details
               </button>
-              <button class="btn btn-success btn-sm" onclick="requestApplication('${opp._id}')">
+              <button class="btn btn-success btn-sm" onclick="requestApplication('opportunity', '${opp._id}')">
                 <i class="fas fa-paper-plane"></i> Request Application
               </button>
             </div>
@@ -3079,7 +3130,7 @@ Amount: $${parsedAmount.toFixed(2)}
             <h4 style="color: white; margin: 8px 0;">${opp.programme || 'Programme'}</h4>
             
             <div class="details-grid">
-              <div class="detail-item"><strong>Tuition</strong>${opp.tuition ? '$' + opp.tuition : 'Varies'}</div>
+              <div class="detail-item"><strong>Tuition</strong>${opp.tuition ? formatCurrency(opp.tuition, opp.currency) : 'Varies'}</div>
               <div class="detail-item"><strong>Scholarship</strong>${opp.scholarship_type || 'Available'}</div>
               <div class="detail-item"><strong>Intake</strong>${opp.intake || 'Contact us'}</div>
               <div class="detail-item"><strong>Match</strong>${rec.match_score}%</div>
@@ -3094,7 +3145,7 @@ Amount: $${parsedAmount.toFixed(2)}
               <button class="btn btn-primary btn-sm" onclick="viewOpportunity('${opp._id}')">
                 <i class="fas fa-eye"></i> View Details
               </button>
-              <button class="btn btn-success btn-sm" onclick="requestApplication('${opp._id}')">
+              <button class="btn btn-success btn-sm" onclick="requestApplication('opportunity', '${opp._id}')">
                 <i class="fas fa-paper-plane"></i> Request Application
               </button>
             </div>
@@ -3173,7 +3224,7 @@ Amount: $${parsedAmount.toFixed(2)}
         const response = await fetch(url);
         if (!response.ok) throw new Error('Failed to load universities');
         const result = await response.json();
-        allUniversities = result.universities || [];
+        allUniversities = (result.universities || []).filter(uni => String(uni.status || 'active').toLowerCase() === 'active');
         
         if (allUniversities.length === 0) {
           list.innerHTML = '<div class="empty-state"><i class="fas fa-university"></i><p>No universities available. Check back later!</p></div>';
@@ -3191,6 +3242,9 @@ Amount: $${parsedAmount.toFixed(2)}
             </div>
             ${uni.programmes && uni.programmes.length > 0 ? `<div style="color: rgba(255,255,255,0.4); font-size: 0.75rem; margin-top: 5px;">${uni.programmes.length} programmes available</div>` : ''}
             ${uni.website ? `<a href="${uni.website}" target="_blank" style="color: #17a2b8; font-size: 0.8rem;">${uni.website}</a>` : ''}
+            <button class="btn btn-success btn-sm" style="margin-top: 10px;" onclick="requestApplication('university', '${uni._id}')">
+              <i class="fas fa-paper-plane"></i> Request Application Support
+            </button>
           </div>
         `).join('');
         
@@ -3218,7 +3272,8 @@ Amount: $${parsedAmount.toFixed(2)}
         const response = await fetch(url);
         if (!response.ok) throw new Error('Failed to load programmes');
         const result = await response.json();
-        allProgrammes = result.programmes || [];
+        allProgrammes = (result.programmes || []).filter(programme => String(programme.status || 'active').toLowerCase() === 'active');
+        populateCostPlannerOptions();
         
         if (allProgrammes.length === 0) {
           list.innerHTML = '<div class="empty-state"><i class="fas fa-book-open"></i><p>No programmes found. Try adjusting your search.</p></div>';
@@ -3236,11 +3291,11 @@ Amount: $${parsedAmount.toFixed(2)}
             </div>
             <div class="details-grid">
               <div class="detail-item"><strong>Duration</strong>${prog.duration || 'Contact us'}</div>
-              <div class="detail-item"><strong>Tuition</strong>${prog.tuition ? '$' + prog.tuition : 'Varies'}</div>
+              <div class="detail-item"><strong>Tuition</strong>${prog.tuition ? formatCurrency(prog.tuition, prog.currency) : 'Varies'}</div>
               <div class="detail-item"><strong>Intake</strong>${prog.intake || 'Contact us'}</div>
             </div>
-            <button class="btn btn-primary btn-sm" style="margin-top: 10px;" onclick="showToast('Programme details requested', 'info')">
-              <i class="fas fa-info-circle"></i> Learn More
+            <button class="btn btn-success btn-sm" style="margin-top: 10px;" onclick="requestApplication('programme', '${prog._id}')">
+              <i class="fas fa-paper-plane"></i> Request Application Support
             </button>
           </div>
         `).join('');
@@ -3256,41 +3311,63 @@ Amount: $${parsedAmount.toFixed(2)}
     // ============================================================
     async function calculateCost() {
       const select = document.getElementById('costOpportunitySelect');
-      const oppId = select.value;
+      const [catalogType, catalogId] = select.value.split(':');
       
-      if (!oppId) {
+      if (!catalogType || !catalogId) {
         document.getElementById('costEstimateResult').style.display = 'none';
         document.getElementById('costEmptyState').style.display = 'block';
+        document.getElementById('costEmptyState').innerHTML = '<i class="fas fa-calculator"></i><p>Select a programme or opportunity above to see listed costs.</p>';
         return;
       }
       
+      document.getElementById('costEstimateResult').style.display = 'none';
+      document.getElementById('costEmptyState').style.display = 'block';
+      document.getElementById('costEmptyState').innerHTML = '<i class="fas fa-spinner fa-spin"></i><p>Calculating listed costs...</p>';
+
       try {
-        const response = await fetch(`${API_URL}/cost-estimate/${oppId}`);
-        if (!response.ok) throw new Error('Failed to calculate cost');
+        const estimateUrl = catalogType === 'programme'
+          ? `${API_URL}/cost-estimate/programme/${encodeURIComponent(catalogId)}`
+          : `${API_URL}/cost-estimate/${encodeURIComponent(catalogId)}`;
+        const response = await fetch(estimateUrl);
         const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Failed to calculate cost');
+        }
         
         const estimate = result.estimate;
+        const currency = estimate.currency || 'USD';
+        const amountOrNotListed = amount => Number(amount) > 0
+          ? formatCurrency(amount, currency)
+          : 'Not listed';
         document.getElementById('costEstimateResult').style.display = 'block';
         document.getElementById('costEmptyState').style.display = 'none';
+        document.querySelector('#costEstimateResult .cost-total .label').textContent =
+          catalogType === 'programme' ? 'Listed Tuition Estimate' : 'Total of Listed Costs';
         
         document.getElementById('costBreakdown').innerHTML = `
-          <div class="cost-item"><div class="label">Tuition</div><div class="value">$${estimate.tuition || 0}</div></div>
-          <div class="cost-item"><div class="label">Scholarship</div><div class="value" style="color: #28a745;">-$${estimate.scholarship_deduction || 0}</div></div>
-          <div class="cost-item"><div class="label">Accommodation</div><div class="value">$${estimate.accommodation || 0}</div></div>
-          <div class="cost-item"><div class="label">Living Expenses</div><div class="value">$${estimate.living_expenses || 0}</div></div>
-          <div class="cost-item"><div class="label">Visa Fee</div><div class="value">$${estimate.visa_fee || 0}</div></div>
-          <div class="cost-item"><div class="label">Flight</div><div class="value">$${estimate.flight_estimate || 0}</div></div>
+          <div class="cost-item"><div class="label">Tuition</div><div class="value">${formatCurrency(estimate.tuition, currency)}</div></div>
+          <div class="cost-item"><div class="label">Scholarship</div><div class="value" style="color: #28a745;">${Number(estimate.scholarship_deduction) > 0 ? '-' + formatCurrency(estimate.scholarship_deduction, currency) : 'None listed'}</div></div>
+          <div class="cost-item"><div class="label">Accommodation</div><div class="value">${amountOrNotListed(estimate.accommodation)}</div></div>
+          <div class="cost-item"><div class="label">Living Expenses</div><div class="value">${amountOrNotListed(estimate.living_expenses)}</div></div>
+          <div class="cost-item"><div class="label">Visa Fee</div><div class="value">${amountOrNotListed(estimate.visa_fee)}</div></div>
+          <div class="cost-item"><div class="label">Flight</div><div class="value">${amountOrNotListed(estimate.flight_estimate)}</div></div>
         `;
-        document.getElementById('costTotal').textContent = '$' + (estimate.total || 0);
+        document.getElementById('costTotal').textContent = formatCurrency(estimate.total, currency);
         
         if (estimate.source_date) {
           document.querySelector('#costEstimateResult .cost-total div:last-child').textContent = 
             'Information last verified: ' + new Date(estimate.source_date).toLocaleDateString();
+        } else {
+          document.querySelector('#costEstimateResult .cost-total div:last-child').textContent =
+            'Based on the GISC catalogue; unlisted costs are not included. Confirm current fees with the institution.';
         }
         
       } catch (error) {
         console.error('Error calculating cost:', error);
-        showToast('Error calculating cost estimate', 'error');
+        document.getElementById('costEstimateResult').style.display = 'none';
+        document.getElementById('costEmptyState').style.display = 'block';
+        document.getElementById('costEmptyState').innerHTML = '<i class="fas fa-exclamation-triangle"></i><p>Could not load this estimate. Please try again.</p>';
+        showToast(error.message || 'Error calculating cost estimate', 'error');
       }
     }
     
@@ -3349,6 +3426,7 @@ Amount: $${parsedAmount.toFixed(2)}
         if (!response.ok) throw new Error('Failed to load service requests');
         const result = await response.json();
         serviceRequests = result.requests || [];
+        renderMyApplications();
         
         if (serviceRequests.length === 0) {
           list.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>No service requests yet</p></div>';
@@ -3375,7 +3453,47 @@ Amount: $${parsedAmount.toFixed(2)}
       } catch (error) {
         console.error('Error loading service requests:', error);
         list.innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Error loading service requests</p></div>';
+        document.getElementById('myApplicationsList').innerHTML = '<div class="empty-state"><i class="fas fa-exclamation-triangle"></i><p>Could not load application-support requests.</p></div>';
       }
+    }
+
+    function renderMyApplications() {
+      const list = document.getElementById('myApplicationsList');
+      if (!list) return;
+
+      const requests = serviceRequests.filter(request => request.catalog_selection);
+      if (requests.length === 0) {
+        list.innerHTML = '<div class="empty-state"><i class="fas fa-file-alt"></i><p>No application-support requests yet. Choose a university, programme, or opportunity to get started.</p></div>';
+        return;
+      }
+
+      list.innerHTML = requests.map(request => {
+        const selection = request.catalog_selection;
+        const title = selection.programme || selection.name || 'Selected option';
+        const institution = selection.institution || '';
+        const location = [selection.country, selection.degree].filter(Boolean).join(' · ');
+        const status = String(request.status || 'pending').replace(/_/g, ' ').toUpperCase();
+        const fee = selection.tuition > 0
+          ? `<p style="color: rgba(255,255,255,0.65); margin-top: 8px;">Listed tuition: ${escapeHtml(formatCurrency(selection.tuition, selection.currency))}</p>`
+          : '';
+
+        return `
+          <article class="service-request-card">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
+              <div>
+                <h3 style="color: white; margin: 0;">${escapeHtml(title)}</h3>
+                ${institution ? `<p style="color: rgba(255,255,255,0.7); margin-top: 5px;">${escapeHtml(institution)}</p>` : ''}
+                ${location ? `<small style="color: rgba(255,255,255,0.5);">${escapeHtml(location)}</small>` : ''}
+              </div>
+              <span class="service-status status-${escapeHtml(request.status || 'pending')}">${escapeHtml(status)}</span>
+            </div>
+            ${fee}
+            <small style="display: block; color: rgba(255,255,255,0.4); margin-top: 10px;">
+              Submitted ${request.created_at ? escapeHtml(new Date(request.created_at).toLocaleDateString()) : ''}
+            </small>
+          </article>
+        `;
+      }).join('');
     }
     
     // ============================================================
@@ -3463,10 +3581,10 @@ Country: ${opp.country}
 Institution: ${opp.institution || 'N/A'}
 Programme: ${opp.programme || 'N/A'}
 Degree: ${opp.degree_level || 'N/A'}
-Tuition: ${opp.tuition ? '$' + opp.tuition : 'Varies'}
+Tuition: ${opp.tuition ? formatCurrency(opp.tuition, opp.currency) : 'Varies'}
 Scholarship: ${opp.scholarship_type || 'Available'}
 Intake: ${opp.intake || 'Contact us'}
-Living Cost: ${opp.estimated_living_cost ? '$' + opp.estimated_living_cost + '/mo' : 'Varies'}
+Living Cost: ${opp.estimated_living_cost ? formatCurrency(opp.estimated_living_cost, opp.currency) + '/mo' : 'Varies'}
 Language: ${opp.language_requirement || 'English'}
 Academic Requirement: ${opp.academic_requirement || 'Contact us'}
 Deadline: ${opp.application_deadline ? new Date(opp.application_deadline).toLocaleDateString() : 'Contact us'}
@@ -3502,8 +3620,59 @@ Contact GISC for assistance with this scholarship.`);
       }
     }
     
-    function requestApplication(id) {
-      showToast('Application request sent to GISC! We will contact you shortly.', 'success');
+    async function requestApplication(catalogType, id) {
+      if (!currentUser) {
+        showToast('Please log in first', 'error');
+        return;
+      }
+
+      const catalogItems = {
+        opportunity: allOpportunities,
+        university: allUniversities,
+        programme: allProgrammes
+      };
+      if (!catalogItems[catalogType]) {
+        showToast('Unsupported catalogue item type.', 'error');
+        return;
+      }
+      const item = catalogItems[catalogType].find(entry => entry._id === id);
+
+      const uid = isMongoUser && mongoUserInfo
+        ? (mongoUserInfo.uid || mongoUserInfo._id)
+        : currentUser.uid;
+      const programmeName = !item ? '' : catalogType === 'opportunity'
+        ? item.programme || item.title || ''
+        : catalogType === 'programme' ? item.name || '' : '';
+      const institutionName = !item ? '' : catalogType === 'university'
+        ? item.name || ''
+        : item.institution || '';
+      const itemLabel = [programmeName, institutionName].filter(Boolean).join(' — ') ||
+        (item && (item.name || item.title)) || 'selected option';
+
+      try {
+        const response = await fetch(`${API_URL}/service-requests`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uid,
+            service_category: 'admission',
+            service_name: `Application support: ${itemLabel}`,
+            description: 'Please review my request for application assistance.',
+            catalog_type: catalogType,
+            catalog_id: id
+          })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Could not submit application-support request');
+        }
+
+        showToast('Your application-support request was sent to GISC for review.', 'success');
+        await loadServiceRequests();
+      } catch (error) {
+        console.error('Error submitting application-support request:', error);
+        showToast(error.message || 'Could not submit application-support request', 'error');
+      }
     }
     
     // ============================================================
