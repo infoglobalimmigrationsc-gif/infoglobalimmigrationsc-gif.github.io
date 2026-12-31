@@ -452,11 +452,21 @@
             status.textContent = `${result.total} confidential reports. Restrict access to authorized reviewers.`;
             const wrapper = make('div', 'glass-container table-wrapper');
             const table = make('table', 'admin-table');
+            table.classList.add('fraud-reports-table');
+            const tableStyle = document.createElement('style');
+            tableStyle.textContent = '.fraud-reports-table select.glass-input{width:100%;min-width:140px;} .fraud-reports-table td{white-space:pre-line;vertical-align:top;}';
+            section.append(tableStyle);
             const head = document.createElement('thead');
             const header = document.createElement('tr');
             ['Report', 'Received', 'Reporter', 'Incident', 'Summary & details', 'Status'].forEach(label => header.append(make('th', '', label)));
             head.append(header);
             const body = document.createElement('tbody');
+            if (!result.reports.length) {
+                const row = document.createElement('tr');
+                row.append(make('td', '', 'No fraud reports have been submitted.'));
+                row.firstChild.colSpan = 6;
+                body.append(row);
+            }
             result.reports.forEach(report => {
                 const row = document.createElement('tr');
                 row.append(
@@ -475,12 +485,20 @@
                     option.selected = report.status === value;
                     select.append(option);
                 });
+                let currentStatus = report.status;
                 select.addEventListener('change', async () => {
+                    const nextStatus = select.value;
+                    select.disabled = true;
                     try {
-                        await api(`fraud-reports/${report._id}`, { method: 'PATCH', body: JSON.stringify({ status: select.value }) });
+                        await api(`fraud-reports/${report._id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) });
+                        currentStatus = nextStatus;
                         if (typeof showToast === 'function') showToast(`Report ${report.reportId} updated.`, 'success');
                     } catch (error) {
+                        select.value = currentStatus;
+                        console.error(`Could not update fraud report ${report.reportId}:`, error);
                         if (typeof showToast === 'function') showToast(`Could not update report: ${error.message}`, 'error');
+                    } finally {
+                        select.disabled = false;
                     }
                 });
                 row.lastChild.append(select);

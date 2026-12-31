@@ -23,7 +23,7 @@ const DEFAULT_HOME_CONTENT = normalizeSiteContent(defaultHomepageContent);
 // ============================================================
 app.use(cors({
     origin: '*',
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
     credentials: true
 }));
@@ -4653,11 +4653,12 @@ app.get('/api/opportunities/:id', async (req, res) => {
 // ============================================================
 app.get('/api/scholarships', async (req, res) => {
     try {
-        const { country, degree_level, field, status, limit } = req.query;
+        const { country, degree_level, field, coverage, status, limit } = req.query;
         const query = {};
         if (country) query.country = country;
         if (degree_level) query.degree_level = degree_level;
         if (field) query.field = { $regex: field, $options: 'i' };
+        if (coverage) query.coverage = coverage;
         if (status) query.status = status;
         
         let cursor = db.collection('scholarships').find(query).sort({ deadline: 1 });
@@ -4845,6 +4846,7 @@ app.post('/api/service-requests', async (req, res) => {
         if (catalog_type || catalog_id) {
             const catalogCollections = {
                 opportunity: 'opportunities',
+                scholarship: 'scholarships',
                 university: 'universities',
                 programme: 'programmes'
             };
@@ -4867,7 +4869,9 @@ app.post('/api/service-requests', async (req, res) => {
                 : catalog_type === 'programme' ? item.name || '' : '';
             const institution = catalog_type === 'university'
                 ? item.name || ''
-                : item.institution || '';
+                : catalog_type === 'scholarship'
+                    ? item.provider || item.institution || ''
+                    : item.institution || '';
             const tuition = Number(item.tuition);
 
             catalogSelection = {
@@ -4900,7 +4904,7 @@ app.post('/api/service-requests', async (req, res) => {
         }
 
         const requestName = catalogSelection
-            ? `Application support: ${catalogSelection.programme || catalogSelection.institution || catalogSelection.name}`
+            ? `Application support: ${catalogSelection.programme || (catalogSelection.type === 'scholarship' ? catalogSelection.name : catalogSelection.institution) || catalogSelection.name}`
             : service_name;
         
         const serviceRequest = {

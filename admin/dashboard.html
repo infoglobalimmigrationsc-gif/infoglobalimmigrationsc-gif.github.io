@@ -2628,7 +2628,7 @@
                 const newContacts = contactsList.filter(c => c.status === 'new').length;
                 const contactBadge = document.querySelector('.sidebar-nav a[data-section="contacts"] .badge');
                 if (contactBadge) {
-                    contactBadge.textContent = newContacts > 0 ? newContacts : (totalContacts || '0');
+                    contactBadge.textContent = newContacts > 0 ? newContacts : contactsList.length;
                     contactBadge.style.background = newContacts > 0 ? '#dc3545' : 'var(--primary-red)';
                     contactBadge.style.color = 'white';
                 }
