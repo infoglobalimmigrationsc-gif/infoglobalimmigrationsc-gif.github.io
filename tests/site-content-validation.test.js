@@ -56,6 +56,22 @@ test('accepts an editable hero image path and rejects unsafe hero image URLs', (
     assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
 });
 
+test('validates up to three hero slideshow images and their URLs', () => {
+    const content = validContent();
+    content.hero.images = [
+        { imageUrl: 'assets/hero-one.webp' },
+        { imageUrl: 'assets/hero-two.webp' },
+        { imageUrl: '' }
+    ];
+    assert.deepEqual(normalizeSiteContent(content).hero.images, content.hero.images);
+
+    content.hero.images[0].imageUrl = 'javascript:alert(1)';
+    assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
+
+    content.hero.images = Array(4).fill({ imageUrl: 'assets/hero.webp' });
+    assert.throws(() => normalizeSiteContent(content), /at most 3 items/);
+});
+
 test('supports optional university logo uploads and validates their URLs', () => {
     const content = validContent();
     content.partners.universities[0].imageUrl = 'assets/universities/tru.png';

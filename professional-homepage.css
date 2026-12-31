@@ -56,9 +56,12 @@ body .section { padding: clamp(64px, 7.5vw, 104px) 0; }
 .professional-home .section-title h2::after { display: block; width: 44px; height: 3px; margin-top: 14px; border-radius: 2px; background: var(--brand-red); content: ""; }
 .professional-home .section-title p { color: var(--brand-muted); }
 .professional-hero { position: relative; display: flex; align-items: center; overflow: hidden; min-height: clamp(580px, calc(100svh - 70px), 760px); margin-top: 70px; padding: 72px 24px; background: #20232a var(--professional-hero-image, url("IMAGES.webp")) center 46% / cover no-repeat; }
-.professional-hero::before { position: absolute; z-index: 0; inset: 0; display: block !important; content: ""; background: linear-gradient(90deg, rgba(20, 25, 34, .9) 0%, rgba(20, 25, 34, .78) 44%, rgba(20, 25, 34, .3) 100%), linear-gradient(0deg, rgba(20, 25, 34, .2), rgba(20, 25, 34, .08)); }
+.professional-hero::before { position: absolute; z-index: 1; inset: 0; display: block !important; content: ""; background: linear-gradient(90deg, rgba(20, 25, 34, .9) 0%, rgba(20, 25, 34, .78) 44%, rgba(20, 25, 34, .3) 100%), linear-gradient(0deg, rgba(20, 25, 34, .2), rgba(20, 25, 34, .08)); }
 .professional-hero:after { display: none; }
-.professional-hero .hero-content { position: relative; z-index: 1; width: min(1200px, 100%); max-width: 1200px; box-sizing: border-box; padding: 0 24px; text-align: left; margin: 0 auto; }
+.professional-hero .hero-background-slides { position: absolute; z-index: 0; inset: 0; overflow: hidden; pointer-events: none; }
+.professional-hero .hero-background-slide { position: absolute; inset: 0; background-position: center 46%; background-size: cover; background-repeat: no-repeat; opacity: 0; transform: scale(1.035); transition: opacity 1.25s ease, transform 7s ease; }
+.professional-hero .hero-background-slide.is-active { opacity: 1; transform: scale(1); }
+.professional-hero .hero-content { position: relative; z-index: 2; width: min(1200px, 100%); max-width: 1200px; box-sizing: border-box; padding: 0 24px; text-align: left; margin: 0 auto; }
 .professional-hero h1 { max-width: 740px; font-size: clamp(2.7rem, 5.2vw, 4.35rem); line-height: 1.06; letter-spacing: -.045em; color: #fff; }
 .professional-hero .hero-content > p:not(.hero-eyebrow) { max-width: 620px; color: rgba(255,255,255,.88); font-size: clamp(1.03rem, 1.55vw, 1.2rem); line-height: 1.8; margin: 22px 0 28px; }
 .professional-hero .hero-eyebrow { color: rgba(255,255,255,.9); letter-spacing: .12em; font-size: .78rem; font-weight: 750; text-transform: uppercase; }
@@ -408,6 +411,7 @@ footer .footer-bottom { border-top: 1px solid rgba(255,255,255,.22); color: #fff
     .mobile-install-btn { min-width: 42px; }
     .professional-hero { min-height: min(720px, calc(100svh - 64px)); margin-top: 64px; padding: 64px 14px; background-size: auto 118%; background-position: 58% bottom; }
     .professional-hero::before { background: linear-gradient(90deg, rgba(20,25,34,.86), rgba(20,25,34,.62)), linear-gradient(0deg, rgba(20,25,34,.2), rgba(20,25,34,.08)); }
+    .professional-hero .hero-background-slide { background-position: 58% center; }
     .professional-hero .hero-content { padding: 0 8px; }
     .professional-hero h1 { font-size: clamp(2.35rem, 10vw, 3.55rem); }
     .professional-hero .hero-buttons { align-items: stretch; flex-direction: column; }

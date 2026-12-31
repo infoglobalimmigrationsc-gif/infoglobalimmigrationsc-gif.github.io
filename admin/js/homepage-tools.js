@@ -1,9 +1,11 @@
 (function () {
     'use strict';
     let homepageContentState = null;
+    const HERO_IMAGE_LIMIT = 3;
     const contentLabels = {
         booking: 'Appointment links',
         hero: 'Hero section',
+        images: 'Hero background images',
         stats: 'Homepage statistics',
         about: 'About section',
         news: 'Latest news',
@@ -27,7 +29,8 @@
         universities: { name: '', country: '', imageUrl: '' },
         steps: { title: '', description: '' },
         stories: { quote: '', name: '', detail: '', imageUrl: '' },
-        team: { name: '', role: '', description: '', imageUrl: '' }
+        team: { name: '', role: '', description: '', imageUrl: '' },
+        images: { imageUrl: '' }
     };
 
     function api(path, options) {
@@ -109,6 +112,7 @@
             .homepage-editor-row>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;color:rgba(255,255,255,.9);font-size:.88rem;font-weight:600}
             .homepage-editor-row-hint{flex:0 0 auto;color:rgba(255,255,255,.62);font-size:.76rem;font-weight:500}
             .homepage-editor-row-body{padding-top:6px}
+            .homepage-editor-hint{color:rgba(255,255,255,.7);font-size:.82rem;line-height:1.5;margin:4px 0 12px}
             .homepage-editor-error{color:#ffb3b3}
         `;
         style.id = 'homepageToolsStyles';
@@ -178,10 +182,12 @@
             }
 
             const list = make('div', 'homepage-editor-list');
+            const isHeroImageList = path.length === 2 && path[0] === 'hero' && key === 'images';
             const listHeader = make('div');
             listHeader.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0 8px;color:rgba(255,255,255,.85);';
-            listHeader.append(make('strong', '', `${displayLabel(key)} (${value.length})`));
-            const add = button('Add item', 'btn-outline', () => {
+            listHeader.append(make('strong', '', `${displayLabel(key)} (${value.length}${isHeroImageList ? `/${HERO_IMAGE_LIMIT}` : ''})`));
+            const add = button(isHeroImageList ? 'Add image' : 'Add item', 'btn-outline', () => {
+                if (isHeroImageList && value.length >= HERO_IMAGE_LIMIT) return;
                 const template = value[0] || listItemTemplates[key];
                 if (!template) {
                     const message = `Cannot add a ${displayLabel(key)} entry because its fields are not configured.`;
@@ -193,20 +199,27 @@
                 value.push(blankLike(template));
                 renderSelectedHomepageFields();
             });
+            if (isHeroImageList && value.length >= HERO_IMAGE_LIMIT) {
+                add.disabled = true;
+                add.title = `The hero supports up to ${HERO_IMAGE_LIMIT} images.`;
+            }
             listHeader.append(add);
             list.append(listHeader);
+            if (isHeroImageList) {
+                list.append(make('p', 'homepage-editor-hint', 'Add up to three images. Upload one image per row; they will rotate automatically behind the hero text.'));
+            }
             value.forEach((item, index) => {
                 const row = document.createElement('details');
                 row.className = 'homepage-editor-row';
                 const summaryKey = item && typeof item === 'object'
                     ? ['title', 'name', 'label', 'value'].find(field => Object.prototype.hasOwnProperty.call(item, field))
                     : null;
-                const fallbackTitle = `Item ${index + 1}`;
+                const fallbackTitle = `${isHeroImageList ? 'Image' : 'Item'} ${index + 1}`;
                 const title = summaryKey ? item[summaryKey] || fallbackTitle : fallbackTitle;
                 const summary = document.createElement('summary');
                 const summaryLabel = make('span', 'homepage-editor-row-title', String(title));
                 const rowHint = make('span', 'homepage-editor-row-hint');
-                row.open = ['items', 'partnerships', 'universities', 'stories', 'team'].includes(key) ||
+                row.open = isHeroImageList || ['items', 'partnerships', 'universities', 'stories', 'team'].includes(key) ||
                     index === 0 || index === value.length - 1;
                 rowHint.textContent = row.open ? 'Editing' : 'Click to edit';
                 summary.append(summaryLabel, rowHint);
@@ -214,7 +227,7 @@
                     rowHint.textContent = row.open ? 'Editing' : 'Click to edit';
                 });
                 const body = make('div', 'homepage-editor-row-body');
-                const deleteButton = button('Remove item', 'btn-danger', () => {
+                const deleteButton = button(isHeroImageList ? 'Remove image' : 'Remove item', 'btn-danger', () => {
                     value.splice(index, 1);
                     renderSelectedHomepageFields();
                 });
@@ -240,6 +253,7 @@
             const summary = make('summary', '', displayLabel(key));
             const body = make('div', 'homepage-editor-fields');
             Object.entries(value).forEach(([childKey, childValue]) => {
+                if (path[0] === 'hero' && path.length === 1 && childKey === 'imageUrl') return;
                 renderHomepageField(childValue, path.concat(childKey), childKey, body);
             });
             group.append(summary, body);

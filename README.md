@@ -4,10 +4,10 @@
 
 - Sign in to `/admin/login.html` and open **Homepage content** to edit the public homepage. Choose a section, update its fields and list items, then press **Save changes** to publish them through the API; no code editing is required.
 - Free and paid appointment calendar URLs are in `booking.freeUrl` and `booking.paidUrl`.
-- Hero imagery, news items, statistics, services, destinations, partners, testimonials, founder message, team, newsletter copy, and fraud-report copy are editable from that same content editor.
+- Hero imagery (up to three automatically rotating background images), news items, statistics, services, destinations, partners, testimonials, founder message, team, newsletter copy, and fraud-report copy are editable from that same content editor.
 - Image URL fields—including university logos—include an upload control for JPG, PNG, and WebP files (up to 5 MB); after upload, save the homepage to publish the image. The Edvoy and GEDU partner logos are included in the public assets.
 - Team and client-story entries open for editing automatically. Partner and university rows are labeled **Click to edit**, and newly added rows open with their editable fields.
-- Existing saved homepage content is upgraded once to add the editable hero image and the Edvoy/GEDU partner entries; the partner list remains editable afterward.
+- Existing saved homepage content is upgraded once to carry its current hero image into the slideshow and add the Edvoy/GEDU partner entries; the partner list remains editable afterward.
 - Universities, programmes, scholarships, and opportunities are entered and maintained manually from their matching admin dashboard sections. Active or published listings are shown to applicants, and programme tuition entered by admins is used by the Cost Planner.
 - The public homepage opens with a red, animated world-map loading screen using the GISC logo; it fades away after page load and has a timeout fallback.
 - **Newsletter subscribers** lists signups and allows an admin to reactivate or unsubscribe an address.

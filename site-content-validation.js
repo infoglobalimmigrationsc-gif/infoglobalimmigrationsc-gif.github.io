@@ -85,15 +85,20 @@ function normalizeSiteContent(input) {
             freeUrl: { type: 'url', maxLength: 2048 },
             paidUrl: { type: 'url', maxLength: 2048 }
         }),
-        hero: group(source.hero, 'hero', {
-            eyebrow: { maxLength: 140 },
-            title: { maxLength: 240 },
-            description: { maxLength: 600 },
-            imageUrl: { type: 'url', maxLength: 2048, optional: true },
-            applicationLabel: { maxLength: 80 },
-            freeAppointmentLabel: { maxLength: 80 },
-            paidAppointmentLabel: { maxLength: 80 }
-        }),
+        hero: {
+            ...group(source.hero, 'hero', {
+                eyebrow: { maxLength: 140 },
+                title: { maxLength: 240 },
+                description: { maxLength: 600 },
+                imageUrl: { type: 'url', maxLength: 2048, optional: true },
+                applicationLabel: { maxLength: 80 },
+                freeAppointmentLabel: { maxLength: 80 },
+                paidAppointmentLabel: { maxLength: 80 }
+            }),
+            images: rows(source.hero.images === undefined ? [] : source.hero.images, 'hero.images', 3, {
+                imageUrl: { type: 'url', maxLength: 2048, optional: true }
+            })
+        },
         stats: rows(source.stats, 'stats', 8, {
             value: { maxLength: 32 },
             label: { maxLength: 100 }

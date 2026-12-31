@@ -6620,7 +6620,7 @@ app.delete('/api/admin/resources/:id', authenticateToken, async (req, res) => {
 // ============================================================
 // HOMEPAGE CONTENT, NEWSLETTER, FRAUD REPORTS, AND PUBLIC STATUS
 // ============================================================
-const HOMEPAGE_CONTENT_VERSION = 2;
+const HOMEPAGE_CONTENT_VERSION = 3;
 
 async function loadStoredHomepageContent(stored) {
     if (!stored) return DEFAULT_HOME_CONTENT;

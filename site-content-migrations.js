@@ -1,6 +1,11 @@
 function migrateHomepageContent(content, defaults) {
     const migrated = JSON.parse(JSON.stringify(content));
     if (!migrated.hero.imageUrl) migrated.hero.imageUrl = defaults.hero.imageUrl;
+    if (!Array.isArray(migrated.hero.images) || migrated.hero.images.length === 0) {
+        const defaultSlide = defaults.hero.images && defaults.hero.images[0];
+        const imageUrl = migrated.hero.imageUrl || (defaultSlide && defaultSlide.imageUrl) || defaults.hero.imageUrl;
+        migrated.hero.images = imageUrl ? [{ imageUrl }] : [];
+    }
 
     const seededPartners = defaults.partners.items.filter(partner =>
         ['edvoy', 'gedu global education'].includes(partner.name.toLowerCase())

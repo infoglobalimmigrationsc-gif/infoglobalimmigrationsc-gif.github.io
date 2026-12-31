@@ -13,6 +13,7 @@
             title: 'Your next chapter starts with a clear plan.',
             description: 'Practical guidance for students, professionals, and travelers planning their next step abroad.',
             imageUrl: 'IMAGES.webp',
+            images: [{ imageUrl: 'IMAGES.webp' }],
             applicationLabel: 'Start an application',
             freeAppointmentLabel: 'Book a free consultation',
             paidAppointmentLabel: 'Book a paid appointment'

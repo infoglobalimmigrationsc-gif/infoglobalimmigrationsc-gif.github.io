@@ -9,6 +9,7 @@
     let newsTimer = null;
     let activeNewsIndex = 0;
     let newsPaused = false;
+    let heroSlidesTimer = null;
 
     function element(tag, className, value) {
         const node = document.createElement(tag);
@@ -54,11 +55,38 @@
         const hero = document.getElementById('home');
         if (!hero) return;
         hero.classList.add('professional-hero', 'professional-home');
-        const imageUrl = safeLink(content.hero.imageUrl);
+        const imageUrls = Array.isArray(content.hero.images)
+            ? content.hero.images.map(image => safeLink(image && image.imageUrl)).filter(Boolean)
+            : [safeLink(content.hero.imageUrl)].filter(Boolean);
+        const imageUrl = imageUrls[0] || safeLink(content.hero.imageUrl);
         if (imageUrl) {
             hero.style.setProperty('--professional-hero-image', `url("${new URL(imageUrl, document.baseURI).href}")`);
         } else {
             hero.style.removeProperty('--professional-hero-image');
+        }
+        const slideContainer = hero.querySelector('.hero-background-slides');
+        if (slideContainer) {
+            if (heroSlidesTimer !== null) {
+                window.clearInterval(heroSlidesTimer);
+                heroSlidesTimer = null;
+            }
+            const slides = imageUrls.map((url, index) => {
+                const slide = element('div', `hero-background-slide${index === 0 ? ' is-active' : ''}`);
+                slide.style.backgroundImage = `url("${new URL(url, document.baseURI).href}")`;
+                return slide;
+            });
+            slideContainer.replaceChildren(...slides);
+            const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (slides.length > 1 && !reduceMotion) {
+                let activeIndex = 0;
+                heroSlidesTimer = window.setInterval(() => {
+                    if (document.hidden) return;
+                    const nextIndex = (activeIndex + 1) % slides.length;
+                    slides[activeIndex].classList.remove('is-active');
+                    slides[nextIndex].classList.add('is-active');
+                    activeIndex = nextIndex;
+                }, 6000);
+            }
         }
         const contentNode = hero.querySelector('.hero-content');
         if (!contentNode) return;
