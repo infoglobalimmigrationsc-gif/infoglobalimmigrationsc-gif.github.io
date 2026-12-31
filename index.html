@@ -3709,7 +3709,117 @@
 })();
 </script>
     
-    <!-- World-map loading screen -->
+    <style>
+        #loading-screen {
+            position: fixed !important;
+            inset: 0 !important;
+            display: block !important;
+            overflow: hidden !important;
+            background: #070912 !important;
+            isolation: isolate !important;
+        }
+        #loading-screen::after {
+            display: none !important;
+        }
+        #loading-screen .loading-world-map {
+            position: absolute !important;
+            z-index: 0 !important;
+            inset: 0 0 auto !important;
+            width: 100% !important;
+            height: 60% !important;
+            max-width: none !important;
+            max-height: none !important;
+            object-fit: cover !important;
+            object-position: center 54% !important;
+            opacity: .84 !important;
+        }
+        #loading-screen .loading-overlay {
+            position: absolute !important;
+            z-index: 1 !important;
+            inset: 0 0 auto !important;
+            height: 60% !important;
+            background: linear-gradient(180deg, rgba(5, 7, 14, .12), rgba(5, 7, 14, .35) 76%, #070912) !important;
+        }
+        #loading-screen .loading-content {
+            position: absolute !important;
+            z-index: 3 !important;
+            top: 60% !important;
+            left: 50% !important;
+            display: flex !important;
+            align-items: flex-start !important;
+            justify-content: center !important;
+            width: min(800px, calc(100% - 36px)) !important;
+            height: 390px !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 68px 30px 30px !important;
+            transform: translateX(-50%) !important;
+            border: 1px solid rgba(255, 255, 255, .2) !important;
+            border-radius: 40px !important;
+            background: #252731 !important;
+            box-shadow: 0 24px 64px rgba(0, 0, 0, .38) !important;
+            text-align: center !important;
+        }
+        #loading-screen .loading-logo {
+            position: relative !important;
+            display: grid !important;
+            width: 220px !important;
+            height: 220px !important;
+            flex: 0 0 220px !important;
+            margin: 0 auto !important;
+            place-items: center !important;
+        }
+        #loading-screen .loading-logo picture {
+            display: grid !important;
+            width: 100% !important;
+            height: 100% !important;
+            place-items: center !important;
+        }
+        #loading-screen .loading-logo img {
+            width: 100% !important;
+            height: 100% !important;
+            max-width: 100% !important;
+            max-height: 100% !important;
+            object-fit: contain !important;
+        }
+        #loading-screen .loading-copy,
+        #loading-screen .loading-message,
+        #loading-screen .loading-progress {
+            display: none !important;
+        }
+        @media (max-width: 600px) {
+            #loading-screen .loading-world-map,
+            #loading-screen .loading-overlay { height: 56% !important; }
+            #loading-screen .loading-content {
+                top: 56% !important;
+                width: calc(100% - 24px) !important;
+                height: 44vh !important;
+                padding: 30px 16px !important;
+                border-radius: 30px 30px 0 0 !important;
+            }
+            #loading-screen .loading-logo {
+                width: min(190px, 55vw) !important;
+                height: min(190px, 55vw) !important;
+                flex-basis: min(190px, 55vw) !important;
+            }
+        }
+        @media (max-height: 560px) {
+            #loading-screen .loading-world-map,
+            #loading-screen .loading-overlay { height: 52% !important; }
+            #loading-screen .loading-content {
+                top: 52% !important;
+                height: 48vh !important;
+                padding-top: 24px !important;
+            }
+            #loading-screen .loading-logo {
+                width: min(180px, 38vh) !important;
+                height: min(180px, 38vh) !important;
+                flex-basis: min(180px, 38vh) !important;
+            }
+        }
+    </style>
+
+    <!-- Single map-and-logo loading screen -->
     <div id="loading-screen" role="status" aria-live="polite" aria-label="Loading Global Immigration SC">
         <img class="loading-world-map" src="assets/world-map.svg" alt="" aria-hidden="true">
         <div class="loading-overlay" aria-hidden="true"></div>
@@ -3725,13 +3835,6 @@
                     <p>Global Immigration SC</p>
                 </div>
             </div>
-            <div class="loading-copy">
-                <p class="loading-kicker">YOUR JOURNEY STARTS HERE</p>
-                <h1 class="loading-text">Global Immigration SC</h1>
-                <p class="loading-subtitle">Trusted guidance for study, work and travel.</p>
-            </div>
-            <p class="loading-message"><span class="loading-status-dot" aria-hidden="true"></span>Preparing your journey<span class="loading-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></p>
-            <div class="loading-progress" role="progressbar" aria-label="Loading the website" aria-valuemin="0" aria-valuemax="100" aria-valuetext="Preparing your journey"><span></span></div>
         </div>
     </div>
     <script>
