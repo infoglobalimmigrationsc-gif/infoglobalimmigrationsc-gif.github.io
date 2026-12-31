@@ -882,8 +882,8 @@
                     <div class="debug-info" id="paymentDebugInfo"><span style="color: #ff0;">🔍 Debug: Loading payment data...</span></div>
                     <div class="table-wrapper">
                         <table class="admin-table">
-                            <thead><tr><th>User</th><th>Email</th><th>Payment Status</th><th>Receipt</th><th>Amount</th><th>Date</th><th>Actions</th></tr></thead>
-                            <tbody id="paymentsTableBody"><tr><td colspan="7" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">Loading payment data...</td></tr></tbody>
+                            <thead><tr><th>User</th><th>Email</th><th>Payment Status</th><th>Service / Stage</th><th>Receipt</th><th>Amount</th><th>Date</th><th>Actions</th></tr></thead>
+                            <tbody id="paymentsTableBody"><tr><td colspan="8" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">Loading payment data...</td></tr></tbody>
                         </table>
                     </div>
                 </div>
@@ -2692,6 +2692,9 @@
             
             try {
                 debugEl.innerHTML = '<span style="color: #ff0;">🔄 Fetching payment data...</span>';
+                const escapePaymentHtml = value => String(value || '').replace(/[&<>"']/g, character => ({
+                    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+                }[character]));
                 
                 const usersResult = await apiFetch('users');
                 const users = usersResult.users || [];
@@ -2709,37 +2712,45 @@
                     let paymentStatus = 'due';
                     let amount = 0;
                     
-                    const hasCompleted = payments.some(p => p.status === 'completed');
-                    const hasPending = payments.some(p => p.status === 'pending');
-                    const hasRejected = payments.some(p => p.status === 'rejected');
-                    
-                    if (hasCompleted) {
-                        paymentStatus = 'paid';
-                        const completedPayment = payments.find(p => p.status === 'completed');
-                        amount = completedPayment?.amount || 0;
-                    } else if (hasRejected) {
-                        paymentStatus = 'rejected';
-                        const rejectedPayment = payments.find(p => p.status === 'rejected');
-                        amount = rejectedPayment?.amount || 0;
-                    } else if (hasPending) {
+                    const pendingPayment = payments.find(p => p.status === 'pending');
+                    const rejectedPayment = payments.find(p => p.status === 'rejected');
+                    const completedPayments = payments.filter(p => p.status === 'completed');
+                    const completedAmount = completedPayments.reduce((total, payment) => total + (Number(payment.amount) || 0), 0);
+
+                    if (receipt?.status === 'pending_verification' || pendingPayment) {
                         paymentStatus = 'pending';
-                        const pendingPayment = payments.find(p => p.status === 'pending');
-                        amount = pendingPayment?.amount || 0;
+                        amount = Number(receipt?.amount || pendingPayment?.amount || 0);
+                    } else if (receipt?.status === 'rejected' || rejectedPayment) {
+                        paymentStatus = 'rejected';
+                        amount = Number(receipt?.amount || rejectedPayment?.amount || 0);
+                    } else if (completedPayments.length > 0) {
+                        paymentStatus = 'paid';
+                        amount = completedAmount;
                     } else if (receipt && receipt.amount > 0) {
                         if (receipt.status === 'verified') { paymentStatus = 'paid'; amount = receipt.amount; }
                         else if (receipt.status === 'pending_verification') { paymentStatus = 'pending'; amount = receipt.amount; }
                         else if (receipt.status === 'rejected') { paymentStatus = 'rejected'; amount = receipt.amount; }
                         else { paymentStatus = 'due'; amount = receipt.amount || 0; }
                     }
-                    
-                    return { ...user, application: app, paymentStatus, amount, receipt, payments, hasReceipt: !!receipt, receiptUrl: receipt?.receiptUrl || null };
+
+                    const latestPayment = pendingPayment || rejectedPayment || completedPayments[completedPayments.length - 1];
+                    return {
+                        ...user, application: app, paymentStatus, amount, receipt, payments,
+                        hasReceipt: !!receipt, receiptUrl: receipt?.receiptUrl || null,
+                        serviceName: receipt?.serviceName || latestPayment?.serviceName || '',
+                        installmentLabel: receipt?.installmentLabel || latestPayment?.installmentLabel || '',
+                        paymentMethodName: receipt?.paymentMethod?.name || latestPayment?.paymentMethod?.name || '',
+                        receiptNumber: receipt?.officialReceipt?.number || latestPayment?.receiptNumber || ''
+                    };
                 });
                 
                 const paidUsers = paymentData.filter(p => p.paymentStatus === 'paid');
                 const pendingUsers = paymentData.filter(p => p.paymentStatus === 'pending');
                 const dueUsers = paymentData.filter(p => p.paymentStatus === 'due');
                 const rejectedUsers = paymentData.filter(p => p.paymentStatus === 'rejected');
-                const totalRevenue = paidUsers.reduce((sum, p) => sum + (p.amount || 0), 0);
+                const totalRevenue = paymentData.reduce((sum, p) => sum +
+                    (p.payments || []).filter(payment => payment.status === 'completed')
+                        .reduce((paid, payment) => paid + (Number(payment.amount) || 0), 0), 0);
                 
                 document.getElementById('totalRevenue').textContent = totalRevenue.toFixed(2);
                 document.getElementById('paidUsers').textContent = paidUsers.length;
@@ -2756,7 +2767,7 @@
                 `;
 
                 if (paymentData.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">No payment data available</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">No payment data available</td></tr>`;
                     return;
                 }
 
@@ -2779,8 +2790,6 @@
                         actionButtons = `
                             <div class="action-buttons">
                                 <span style="color: #28a745; font-size: 0.7rem;"><i class="fas fa-check-circle"></i> Confirmed</span>
-                                <button class="btn btn-sm btn-warning" onclick="markAsPending('${p._id || p.id}')" title="Revert to Pending"><i class="fas fa-undo"></i> Pending</button>
-                                <button class="btn btn-sm btn-outline" onclick="deletePayment('${p._id || p.id}')" title="Delete Payment Record"><i class="fas fa-trash"></i></button>
                             </div>
                         `;
                     } else if (isRejected) {
@@ -2794,17 +2803,17 @@
                     } else if (isDue) {
                         actionButtons = `
                             <div class="action-buttons">
-                                <button class="btn btn-sm btn-primary" onclick="markAsPending('${p._id || p.id}')" title="Mark as Pending"><i class="fas fa-clock"></i> Mark Pending</button>
-                                <button class="btn btn-sm btn-outline" onclick="deletePayment('${p._id || p.id}')" title="Delete Payment Record"><i class="fas fa-trash"></i></button>
+                                <span style="color: rgba(255,255,255,.55); font-size: 0.7rem;">Waiting for applicant</span>
                             </div>
                         `;
                     }
                     
                     return `
                         <tr>
-                            <td><strong>${p.name || 'Unknown'}</strong></td>
-                            <td>${p.email || 'N/A'}</td>
+                            <td><strong>${escapePaymentHtml(p.name || 'Unknown')}</strong></td>
+                            <td>${escapePaymentHtml(p.email || 'N/A')}</td>
                             <td><span class="payment-status-badge ${p.paymentStatus}">${p.paymentStatus.toUpperCase()}</span></td>
+                            <td>${p.serviceName ? `<strong>${escapePaymentHtml(p.serviceName)}</strong><br><small>${escapePaymentHtml(p.installmentLabel)}${p.paymentMethodName ? ` · ${escapePaymentHtml(p.paymentMethodName)}` : ''}${p.receiptNumber ? `<br>GISC receipt: ${escapePaymentHtml(p.receiptNumber)}` : ''}</small>` : '<span style="color:rgba(255,255,255,.35);">—</span>'}</td>
                             <td>${p.hasReceipt ? `<a href="${p.receiptUrl}" target="_blank" class="btn btn-sm btn-info" title="View Receipt"><i class="fas fa-receipt"></i></a>` : '<span style="color: rgba(255,255,255,0.3); font-size: 0.7rem;">No receipt</span>'}</td>
                             <td>$${p.amount.toFixed(2)}</td>
                             <td>${p.receipt?.uploadedAt ? new Date(p.receipt.uploadedAt).toLocaleDateString() : 'N/A'}</td>
@@ -2816,7 +2825,7 @@
             } catch (error) {
                 console.error('Error loading payments:', error);
                 debugEl.innerHTML = `<span style="color: #f00;">❌ Error: ${error.message}</span>`;
-                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">Error loading payment data: ${error.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">Error loading payment data: ${error.message}</td></tr>`;
                 showToast('Error loading payments', 'error');
             }
         }

@@ -12,6 +12,7 @@ const destinationDefaults = require('./data/destinations.json');
 const { normalizeSiteContent } = require('./site-content-validation');
 const { detectImageMimeType } = require('./homepage-image-validation');
 const { migrateHomepageContent } = require('./site-content-migrations');
+const { DEFAULT_PAYMENT_SETTINGS, normalizePaymentSettings } = require('./payment-settings');
 
 const app = express();
 const defaultHomepageContent = JSON.parse(JSON.stringify(siteContentDefaults));
@@ -4270,17 +4271,76 @@ app.put('/api/users/application/update', async (req, res) => {
     }
 });
 
-app.post('/api/users/payment-receipt', async (req, res) => {
+async function getCurrentPaymentSettings() {
+    const saved = await db.collection('payment_settings').findOne({ _id: 'current' });
+    return saved ? normalizePaymentSettings(saved) : DEFAULT_PAYMENT_SETTINGS;
+}
+
+app.get('/api/payment-settings', async (req, res) => {
     try {
-        const { uid, receiptUrl, receiptFileId, receiptFileName, uploadedAt, status, amount } = req.body;
-        if (!uid || !receiptUrl) return res.status(400).json({ success: false, message: 'uid and receiptUrl are required' });
-        
-        let application = await db.collection('applications').findOne({ uid: uid });
+        if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+        const settings = await getCurrentPaymentSettings();
+        res.json({ success: true, settings });
+    } catch (error) {
+        console.error('Error loading payment settings:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+app.get('/api/admin/payment-settings', authenticateToken, async (req, res) => {
+    try {
+        if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+        const saved = await db.collection('payment_settings').findOne({ _id: 'current' });
+        const settings = saved ? normalizePaymentSettings(saved) : DEFAULT_PAYMENT_SETTINGS;
+        res.json({ success: true, settings, updatedAt: saved?.updatedAt || null });
+    } catch (error) {
+        console.error('Error loading admin payment settings:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+app.put('/api/admin/payment-settings', authenticateToken, async (req, res) => {
+    try {
+        if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+        let settings;
+        try {
+            settings = normalizePaymentSettings(req.body);
+        } catch (validationError) {
+            return res.status(400).json({ success: false, message: validationError.message });
+        }
+        const updatedAt = new Date();
+        await db.collection('payment_settings').updateOne(
+            { _id: 'current' },
+            { $set: { ...settings, updatedAt, updatedBy: req.user?.email || 'admin' } },
+            { upsert: true }
+        );
+        res.json({ success: true, settings, updatedAt, message: 'Payment settings saved' });
+    } catch (error) {
+        console.error('Error saving payment settings:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+app.post('/api/users/payment-intent', async (req, res) => {
+    try {
+        const { uid, serviceId, installmentId, paymentMethodId } = req.body;
+        if (!uid || !serviceId || !installmentId || !paymentMethodId) {
+            return res.status(400).json({ success: false, message: 'uid, serviceId, installmentId, and paymentMethodId are required' });
+        }
+        if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+
+        const settings = await getCurrentPaymentSettings();
+        const service = settings.services.find(item => item.id === serviceId);
+        if (!service) return res.status(404).json({ success: false, message: 'The selected service is unavailable' });
+        const paymentMethod = settings.instructions.methods.find(item => item.id === paymentMethodId);
+        if (!paymentMethod) return res.status(400).json({ success: false, message: 'Select a valid payment method' });
+
+        let application = await db.collection('applications').findOne({ uid });
         if (!application) {
-            const user = await db.collection('users').findOne({ uid: uid });
+            const user = await db.collection('users').findOne({ uid });
             if (!user) return res.status(404).json({ success: false, message: 'User not found' });
             const newApp = {
-                uid: uid, userId: uid, status: 'draft', progress: 0, currentStep: 'payment',
+                uid, userId: uid, status: 'draft', progress: 0, currentStep: 'payment',
                 personalInfo: { name: user.name || 'Unknown', email: user.email || '', phone: user.phone || '', countryOfInterest: user.countryOfInterest || '' },
                 documents: {}, payments: [], notifications: [], uploadHistory: [],
                 paymentReceipt: null, service_requests: [], recommendation_ids: [], cost_estimates: null,
@@ -4293,34 +4353,132 @@ app.post('/api/users/payment-receipt', async (req, res) => {
                     approval: { completed: false, status: 'pending' }
                 }
             };
-            await db.collection('applications').insertOne(newApp);
-            application = newApp;
+            await db.collection('applications').updateOne({ uid }, { $setOnInsert: newApp }, { upsert: true });
+            application = await db.collection('applications').findOne({ uid });
         }
-        
-        await db.collection('applications').updateOne(
-            { uid: uid },
-            { $pull: { payments: { status: 'pending' } } }
-        );
-        
-        const receiptData = {
-            receiptUrl, receiptFileId, receiptFileName: receiptFileName || 'receipt',
-            uploadedAt: uploadedAt || new Date().toISOString(), status: 'pending_verification',
-            amount: amount || 0
+
+        if (application.paymentReceipt?.status === 'pending_verification') {
+            return res.status(409).json({ success: false, message: 'Your current payment is awaiting verification. Please wait before starting another payment.' });
+        }
+        const servicePayments = (application.payments || []).filter(payment => payment.serviceId === service.id);
+        if (!service.active && servicePayments.length === 0) {
+            return res.status(404).json({ success: false, message: 'The selected service is no longer available' });
+        }
+        const lockedInstallments = servicePayments.find(payment => Array.isArray(payment.serviceInstallments))?.serviceInstallments;
+        const serviceInstallments = lockedInstallments || service.installments;
+        const existingServicePayment = servicePayments.find(payment => payment.serviceName);
+        const serviceName = existingServicePayment?.serviceName || service.name;
+        const serviceCategory = existingServicePayment?.serviceCategory || service.category;
+        const serviceAmount = serviceInstallments.reduce((sum, stage) => sum + stage.amount, 0);
+        const completedStages = new Set((application.payments || [])
+            .filter(payment => payment.status === 'completed' && payment.serviceId === service.id)
+            .map(payment => payment.installmentId));
+        const nextInstallment = serviceInstallments.find(stage => !completedStages.has(stage.id));
+        if (!nextInstallment) return res.status(409).json({ success: false, message: 'This service has already been paid in full' });
+        if (installmentId !== nextInstallment.id) {
+            return res.status(409).json({
+                success: false,
+                message: 'Payments must be made in milestone order',
+                nextInstallment
+            });
+        }
+
+        const paymentIntent = {
+            id: uuidv4(),
+            serviceId: service.id,
+            serviceName,
+            serviceCategory,
+            serviceAmount,
+            serviceInstallments,
+            installmentId: nextInstallment.id,
+            installmentLabel: nextInstallment.label,
+            amount: nextInstallment.amount,
+            currency: 'USD',
+            paymentMethod: { id: paymentMethod.id, name: paymentMethod.name, details: paymentMethod.details },
+            status: 'awaiting_receipt',
+            createdAt: new Date().toISOString()
         };
-        
         await db.collection('applications').updateOne(
-            { uid: uid },
+            { uid },
+            { $set: { paymentIntent, updatedAt: new Date() } }
+        );
+        res.json({ success: true, paymentIntent, instructions: settings.instructions });
+    } catch (error) {
+        console.error('Error creating payment intent:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+app.post('/api/users/payment-receipt', async (req, res) => {
+    try {
+        const { uid, paymentIntentId, receiptUrl, receiptFileId, receiptFileName } = req.body;
+        if (!uid || !paymentIntentId || !receiptUrl) {
+            return res.status(400).json({ success: false, message: 'uid, paymentIntentId, and receiptUrl are required' });
+        }
+        if (!db) return res.status(503).json({ success: false, message: 'Database not connected' });
+
+        const application = await db.collection('applications').findOne({ uid, 'paymentIntent.id': paymentIntentId });
+        if (!application) return res.status(404).json({ success: false, message: 'Payment selection not found; please select the service again' });
+        if (application.paymentReceipt?.status === 'pending_verification') {
+            return res.status(409).json({ success: false, message: 'A payment receipt is already waiting for verification' });
+        }
+        const intent = application.paymentIntent;
+        if (intent.status !== 'awaiting_receipt') {
+            return res.status(409).json({ success: false, message: 'This payment selection has already been submitted or expired' });
+        }
+
+        const uploadedAt = new Date().toISOString();
+        const receiptData = {
+            receiptUrl,
+            receiptFileId,
+            receiptFileName: receiptFileName || 'receipt',
+            uploadedAt,
+            status: 'pending_verification',
+            amount: intent.amount,
+            currency: intent.currency,
+            paymentIntentId: intent.id,
+            serviceId: intent.serviceId,
+            serviceName: intent.serviceName,
+            serviceCategory: intent.serviceCategory,
+            serviceAmount: intent.serviceAmount,
+            serviceInstallments: intent.serviceInstallments,
+            installmentId: intent.installmentId,
+            installmentLabel: intent.installmentLabel,
+            paymentMethod: intent.paymentMethod
+        };
+        const result = await db.collection('applications').updateOne(
+            { uid, 'paymentIntent.id': paymentIntentId, 'paymentIntent.status': 'awaiting_receipt' },
             {
-                $set: { paymentReceipt: receiptData, updatedAt: new Date(), status: 'payment_pending' },
+                $set: {
+                    paymentReceipt: receiptData,
+                    'paymentIntent.status': 'receipt_submitted',
+                    status: 'payment_pending',
+                    updatedAt: new Date()
+                },
                 $push: {
                     payments: {
-                        amount: amount || 0, status: 'pending',
-                        description: `Payment receipt uploaded: $${(amount || 0).toFixed(2)}`,
-                        receiptUrl: receiptUrl, uploadedAt: uploadedAt || new Date().toISOString()
+                        amount: intent.amount,
+                        currency: intent.currency,
+                        status: 'pending',
+                        description: `${intent.serviceName} — ${intent.installmentLabel}`,
+                        serviceId: intent.serviceId,
+                        serviceName: intent.serviceName,
+                        serviceCategory: intent.serviceCategory,
+                        serviceAmount: intent.serviceAmount,
+                        serviceInstallments: intent.serviceInstallments,
+                        installmentId: intent.installmentId,
+                        installmentLabel: intent.installmentLabel,
+                        paymentMethod: intent.paymentMethod,
+                        paymentIntentId: intent.id,
+                        receiptUrl,
+                        uploadedAt
                     }
                 }
             }
         );
+        if (result.matchedCount === 0) {
+            return res.status(409).json({ success: false, message: 'This payment selection has already been submitted' });
+        }
         res.json({ success: true, message: 'Receipt saved successfully', receipt: receiptData });
     } catch (error) {
         console.error('Error saving receipt:', error);
@@ -4420,61 +4578,120 @@ app.put('/api/admin/payments/confirm', authenticateToken, async (req, res) => {
         if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
 
         const receipt = application.paymentReceipt || {};
-        const amount = receipt.amount || 0;
-
-        // Get applicant to update payment status
+        if (receipt.status === 'verified' && receipt.officialReceipt) {
+            return res.json({ success: true, message: 'Payment was already confirmed', amount: receipt.amount, officialReceipt: receipt.officialReceipt });
+        }
+        if (receipt.status !== 'pending_verification') {
+            return res.status(409).json({ success: false, message: 'There is no pending payment to confirm' });
+        }
+        const isLegacyReceipt = !receipt.paymentIntentId;
+        const amount = Number(receipt.amount);
+        if (!Number.isFinite(amount) || amount <= 0) {
+            return res.status(409).json({ success: false, message: 'The pending payment amount is invalid' });
+        }
+        const pendingPayment = (application.payments || []).find(payment =>
+            payment.status === 'pending' && (isLegacyReceipt
+                ? payment.receiptUrl === receipt.receiptUrl
+                : payment.paymentIntentId === receipt.paymentIntentId)
+        );
+        if (!pendingPayment) {
+            return res.status(409).json({ success: false, message: 'The payment record could not be matched to this receipt' });
+        }
         const applicant = await db.collection('applicants').findOne({ userId: uid });
+        const user = await db.collection('users').findOne({ uid });
+        const verifiedAt = new Date().toISOString();
+        const serviceInstallments = receipt.serviceInstallments || [];
+        const paidInstallmentIds = new Set((application.payments || [])
+            .filter(payment => payment.status === 'completed' && payment.serviceId === receipt.serviceId)
+            .map(payment => payment.installmentId));
+        paidInstallmentIds.add(receipt.installmentId);
+        const serviceComplete = isLegacyReceipt || (serviceInstallments.length > 0 &&
+            serviceInstallments.every(stage => paidInstallmentIds.has(stage.id)));
+        const serviceRemaining = serviceInstallments
+            .filter(stage => !paidInstallmentIds.has(stage.id))
+            .reduce((sum, stage) => sum + stage.amount, 0);
+        const serviceName = receipt.serviceName || pendingPayment.serviceName || pendingPayment.description || 'Application payment';
+        const installmentLabel = receipt.installmentLabel || pendingPayment.installmentLabel || 'Payment';
+        const receiptNumber = `GISC-${verifiedAt.slice(0, 10).replace(/-/g, '')}-${uuidv4().replace(/-/g, '').toUpperCase()}`;
+        const officialReceipt = {
+            number: receiptNumber,
+            issuedAt: verifiedAt,
+            amount,
+            currency: receipt.currency || 'USD',
+            serviceName,
+            installmentLabel,
+            paymentMethod: receipt.paymentMethod?.name || '',
+            applicantName: application.personalInfo?.name || user?.name || applicant?.fullName || 'Applicant',
+            applicantEmail: application.personalInfo?.email || user?.email || applicant?.email || ''
+        };
+        const updatedReceipt = {
+            ...receipt,
+            status: 'verified',
+            verifiedAt,
+            verifiedBy: req.user?.email || 'admin',
+            officialReceipt
+        };
+        const confirmationFilter = {
+            uid,
+            'paymentReceipt.status': 'pending_verification',
+            payments: {
+                $elemMatch: isLegacyReceipt
+                    ? { receiptUrl: receipt.receiptUrl, status: 'pending' }
+                    : { paymentIntentId: receipt.paymentIntentId, status: 'pending' }
+            }
+        };
+        if (!isLegacyReceipt) confirmationFilter['paymentReceipt.paymentIntentId'] = receipt.paymentIntentId;
+        const confirmationUpdates = {
+            paymentReceipt: updatedReceipt,
+            status: serviceComplete ? 'payment_confirmed' : 'payment_partially_confirmed',
+            updatedAt: new Date(),
+            'applicationStages.payment': {
+                completed: serviceComplete,
+                status: serviceComplete ? 'completed' : 'in_progress',
+                completedAt: serviceComplete ? verifiedAt : null
+            },
+            paymentStatus: serviceComplete ? 'Paid' : 'Partially Paid',
+            amountRemaining: serviceRemaining,
+            'payments.$.status': 'completed',
+            'payments.$.description': `${serviceName} — ${installmentLabel}`,
+            'payments.$.confirmedAt': verifiedAt,
+            'payments.$.confirmedBy': req.user?.email || 'admin',
+            'payments.$.officialReceipt': officialReceipt,
+            'payments.$.receiptNumber': receiptNumber
+        };
+        if (!isLegacyReceipt) confirmationUpdates['paymentIntent.status'] = 'verified';
+        const updateResult = await db.collection('applications').updateOne(
+            confirmationFilter,
+            {
+                $set: confirmationUpdates,
+                $inc: { amountReceived: amount }
+            }
+        );
+        if (updateResult.matchedCount === 0) {
+            const latest = await db.collection('applications').findOne({ uid });
+            if (latest?.paymentReceipt?.status === 'verified' && latest.paymentReceipt.officialReceipt) {
+                return res.json({
+                    success: true,
+                    message: 'Payment was already confirmed',
+                    amount: latest.paymentReceipt.amount,
+                    officialReceipt: latest.paymentReceipt.officialReceipt
+                });
+            }
+            return res.status(409).json({ success: false, message: 'This payment is no longer pending confirmation' });
+        }
+
         if (applicant) {
             await db.collection('applicants').updateOne(
                 { userId: uid },
-                { $set: { paymentStatus: 'Payment Verified', updatedAt: new Date() } }
+                { $set: { paymentStatus: serviceComplete ? 'Payment Verified' : 'Partially Paid', updatedAt: new Date() } }
             );
         }
 
-        const updatedReceipt = { ...receipt, status: 'verified', verifiedAt: new Date().toISOString(), verifiedBy: req.user?.email || 'admin' };
-        const pendingPaymentIndex = application.payments?.findIndex(p => p.status === 'pending') || -1;
-        
-        let updateQuery = {
-            $set: {
-                paymentReceipt: updatedReceipt,
-                status: 'payment_confirmed',
-                updatedAt: new Date(),
-                'applicationStages.payment': { completed: true, status: 'completed', completedAt: new Date().toISOString() },
-                paymentStatus: 'Paid',
-                amountReceived: (application.amountReceived || 0) + amount,
-                amountRemaining: Math.max(0, (application.totalServiceFee || 0) - ((application.amountReceived || 0) + amount))
-            }
-        };
-
-        if (pendingPaymentIndex !== -1) {
-            const updatePath = `payments.${pendingPaymentIndex}`;
-            updateQuery.$set[updatePath] = {
-                amount: amount, status: 'completed',
-                description: `Payment confirmed by admin. Amount: $${amount.toFixed(2)}`,
-                receiptUrl: receipt.receiptUrl || '',
-                confirmedAt: new Date().toISOString(),
-                confirmedBy: req.user?.email || 'admin'
-            };
-        } else {
-            updateQuery.$push = {
-                payments: {
-                    amount: amount, status: 'completed',
-                    description: `Payment confirmed by admin. Amount: $${amount.toFixed(2)}`,
-                    receiptUrl: receipt.receiptUrl || '',
-                    confirmedAt: new Date().toISOString(),
-                    confirmedBy: req.user?.email || 'admin'
-                }
-            };
-        }
-
-        await db.collection('applications').updateOne({ uid: uid }, updateQuery);
-
-        // Create notification for agent if there's an agent associated
         if (applicant && applicant.agentId) {
             await db.collection('agent_notifications').insertOne({
                 agentId: applicant.agentId,
                 title: 'Payment Verified',
-                message: `Payment of $${amount.toFixed(2)} has been verified for ${applicant.fullName || applicant.applicantId}.`,
+                message: `Payment of $${amount.toFixed(2)} has been verified for ${applicant.fullName || applicant.applicantId}. Receipt ${receiptNumber}.`,
                 type: 'payment',
                 read: false,
                 createdAt: new Date(),
@@ -4482,7 +4699,7 @@ app.put('/api/admin/payments/confirm', authenticateToken, async (req, res) => {
             });
         }
 
-        res.json({ success: true, message: 'Payment confirmed successfully', amount: amount });
+        res.json({ success: true, message: 'Payment confirmed and official receipt issued', amount, officialReceipt });
     } catch (error) {
         console.error('Error confirming payment:', error);
         res.status(500).json({ success: false, message: error.message });
@@ -4498,33 +4715,47 @@ app.put('/api/admin/payments/pending', authenticateToken, async (req, res) => {
         if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
 
         const receipt = application.paymentReceipt || {};
-        const amount = receipt.amount || 0;
-
-        const updatedReceipt = { ...receipt, status: 'pending_verification', pendingAt: new Date().toISOString() };
-
-        await db.collection('applications').updateOne(
-            { uid: uid },
-            { $pull: { payments: { status: { $in: ['completed', 'rejected'] } } } }
-        );
-
-        const hasPending = application.payments?.some(p => p.status === 'pending');
-        let updateQuery = {
-            $set: { paymentReceipt: updatedReceipt, status: 'payment_pending', updatedAt: new Date() }
-        };
-
-        if (!hasPending && receipt.receiptUrl) {
-            updateQuery.$push = {
-                payments: {
-                    amount: amount, status: 'pending',
-                    description: `Payment pending verification. Amount: $${amount.toFixed(2)}`,
-                    receiptUrl: receipt.receiptUrl || '',
-                    pendingAt: new Date().toISOString()
-                }
-            };
+        if (receipt.status === 'verified' || receipt.officialReceipt) {
+            return res.status(409).json({ success: false, message: 'Confirmed payments and issued receipts cannot be reverted to pending' });
         }
-
-        await db.collection('applications').updateOne({ uid: uid }, updateQuery);
-        res.json({ success: true, message: 'Payment marked as pending', amount: amount });
+        if (receipt.status !== 'rejected') {
+            return res.status(409).json({ success: false, message: 'Only rejected service payments can be resubmitted for review' });
+        }
+        if (!receipt.receiptUrl) {
+            return res.status(409).json({ success: false, message: 'A submitted service-payment receipt is required' });
+        }
+        const isLegacyReceipt = !receipt.paymentIntentId;
+        const paymentIndex = (application.payments || []).findIndex(payment =>
+            payment.status !== 'completed' && (isLegacyReceipt
+                ? payment.receiptUrl === receipt.receiptUrl
+                : payment.paymentIntentId === receipt.paymentIntentId)
+        );
+        if (paymentIndex < 0) {
+            return res.status(409).json({ success: false, message: 'The payment record could not be matched to this receipt' });
+        }
+        const pendingAt = new Date().toISOString();
+        const updatedReceipt = { ...receipt, status: 'pending_verification', pendingAt };
+        const pendingUpdates = {
+            paymentReceipt: updatedReceipt,
+            status: 'payment_pending',
+            updatedAt: new Date(),
+            [`payments.${paymentIndex}.status`]: 'pending',
+            [`payments.${paymentIndex}.pendingAt`]: pendingAt
+        };
+        const pendingFilter = { uid, 'paymentReceipt.status': 'rejected' };
+        if (isLegacyReceipt) pendingFilter['paymentReceipt.receiptUrl'] = receipt.receiptUrl;
+        else {
+            pendingFilter['paymentReceipt.paymentIntentId'] = receipt.paymentIntentId;
+            pendingUpdates['paymentIntent.status'] = 'receipt_submitted';
+        }
+        const updateResult = await db.collection('applications').updateOne(
+            pendingFilter,
+            { $set: pendingUpdates }
+        );
+        if (updateResult.matchedCount === 0) {
+            return res.status(409).json({ success: false, message: 'The payment changed before it could be resubmitted' });
+        }
+        res.json({ success: true, message: 'Payment marked as pending', amount: receipt.amount });
     } catch (error) {
         console.error('Error marking payment pending:', error);
         res.status(500).json({ success: false, message: error.message });
@@ -4540,32 +4771,48 @@ app.put('/api/admin/payments/reject', authenticateToken, async (req, res) => {
         if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
 
         const receipt = application.paymentReceipt || {};
-        const amount = receipt.amount || 0;
-
-        const updatedReceipt = { ...receipt, status: 'rejected', rejectionReason: reason || 'Invalid receipt', rejectedAt: new Date().toISOString(), rejectedBy: req.user?.email || 'admin' };
-
-        await db.collection('applications').updateOne(
-            { uid: uid },
-            { $pull: { payments: { status: { $in: ['pending', 'completed'] } } } }
+        if (receipt.status !== 'pending_verification') {
+            return res.status(409).json({ success: false, message: 'There is no pending service payment to reject' });
+        }
+        const isLegacyReceipt = !receipt.paymentIntentId;
+        const paymentIndex = (application.payments || []).findIndex(payment =>
+            payment.status === 'pending' && (isLegacyReceipt
+                ? payment.receiptUrl === receipt.receiptUrl
+                : payment.paymentIntentId === receipt.paymentIntentId)
         );
-
-        await db.collection('applications').updateOne(
-            { uid: uid },
-            {
-                $set: { paymentReceipt: updatedReceipt, status: 'payment_rejected', updatedAt: new Date() },
-                $push: {
-                    payments: {
-                        amount: amount, status: 'rejected',
-                        description: `Payment rejected. Reason: ${reason || 'Invalid receipt'}. Amount: $${amount.toFixed(2)}`,
-                        receiptUrl: receipt.receiptUrl || '',
-                        rejectedAt: new Date().toISOString(),
-                        rejectedBy: req.user?.email || 'admin'
-                    }
-                }
-            }
+        if (paymentIndex < 0) {
+            return res.status(409).json({ success: false, message: 'The payment record could not be matched to this receipt' });
+        }
+        const rejectedAt = new Date().toISOString();
+        const rejectionReason = reason || 'Invalid receipt';
+        const updatedReceipt = {
+            ...receipt,
+            status: 'rejected',
+            rejectionReason,
+            rejectedAt,
+            rejectedBy: req.user?.email || 'admin'
+        };
+        const rejectFilter = { uid, 'paymentReceipt.status': 'pending_verification' };
+        if (isLegacyReceipt) rejectFilter['paymentReceipt.receiptUrl'] = receipt.receiptUrl;
+        else rejectFilter['paymentReceipt.paymentIntentId'] = receipt.paymentIntentId;
+        const rejectUpdates = {
+            paymentReceipt: updatedReceipt,
+            status: 'payment_rejected',
+            updatedAt: new Date(),
+            [`payments.${paymentIndex}.status`]: 'rejected',
+            [`payments.${paymentIndex}.rejectionReason`]: rejectionReason,
+            [`payments.${paymentIndex}.rejectedAt`]: rejectedAt,
+            [`payments.${paymentIndex}.rejectedBy`]: req.user?.email || 'admin'
+        };
+        if (!isLegacyReceipt) rejectUpdates['paymentIntent.status'] = 'rejected';
+        const updateResult = await db.collection('applications').updateOne(
+            rejectFilter,
+            { $set: rejectUpdates }
         );
-
-        res.json({ success: true, message: 'Payment rejected successfully' });
+        if (updateResult.matchedCount === 0) {
+            return res.status(409).json({ success: false, message: 'This payment is no longer pending review' });
+        }
+        res.json({ success: true, message: 'Payment rejected successfully', amount: receipt.amount });
     } catch (error) {
         console.error('Error rejecting payment:', error);
         res.status(500).json({ success: false, message: error.message });
@@ -4580,23 +4827,54 @@ app.delete('/api/admin/payments/delete', authenticateToken, async (req, res) => 
         const application = await db.collection('applications').findOne({ uid: uid });
         if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
 
-        await db.collection('applications').updateOne(
-            { uid: uid },
-            {
-                $set: { paymentReceipt: null, status: 'draft', updatedAt: new Date() },
-                $pull: { payments: { status: { $in: ['pending', 'completed', 'rejected'] } } }
-            }
-        );
-
-        await db.collection('applications').updateOne(
-            { uid: uid },
+        const receipt = application.paymentReceipt;
+        if (!receipt) return res.status(404).json({ success: false, message: 'Payment receipt not found' });
+        if (receipt.status === 'verified' || receipt.officialReceipt) {
+            return res.status(409).json({ success: false, message: 'Issued payment receipts are permanent and cannot be deleted' });
+        }
+        const isLegacyReceipt = !receipt.paymentIntentId;
+        const completedPayments = (application.payments || []).filter(payment => payment.status === 'completed');
+        const serviceInstallments = receipt.serviceInstallments || [];
+        const completedStageIds = new Set(completedPayments
+            .filter(payment => payment.serviceId === receipt.serviceId)
+            .map(payment => payment.installmentId));
+        const hasPreviousServicePayments = completedPayments.some(payment => payment.serviceId === receipt.serviceId) ||
+            (isLegacyReceipt && completedPayments.length > 0);
+        const serviceComplete = serviceInstallments.length > 0 &&
+            serviceInstallments.every(stage => completedStageIds.has(stage.id));
+        const deleteFilter = {
+            uid,
+            'paymentReceipt.status': { $in: ['pending_verification', 'rejected'] }
+        };
+        const deletePaymentFilter = { status: { $ne: 'completed' } };
+        if (isLegacyReceipt) {
+            deleteFilter['paymentReceipt.receiptUrl'] = receipt.receiptUrl;
+            deletePaymentFilter.receiptUrl = receipt.receiptUrl;
+        } else {
+            deleteFilter['paymentReceipt.paymentIntentId'] = receipt.paymentIntentId;
+            deletePaymentFilter.paymentIntentId = receipt.paymentIntentId;
+        }
+        const updateResult = await db.collection('applications').updateOne(
+            deleteFilter,
             {
                 $set: {
-                    'applicationStages.payment': { completed: false, status: 'pending' },
-                    updatedAt: new Date()
-                }
+                    paymentReceipt: null,
+                    paymentIntent: null,
+                    status: serviceComplete ? 'payment_confirmed' : hasPreviousServicePayments ? 'payment_partially_confirmed' : 'draft',
+                    paymentStatus: completedPayments.length ? 'Partially Paid' : 'Due',
+                    updatedAt: new Date(),
+                    'applicationStages.payment': {
+                        completed: serviceComplete,
+                        status: serviceComplete ? 'completed' : hasPreviousServicePayments ? 'in_progress' : 'pending',
+                        completedAt: serviceComplete ? new Date().toISOString() : null
+                    }
+                },
+                $pull: { payments: deletePaymentFilter }
             }
         );
+        if (updateResult.matchedCount === 0) {
+            return res.status(409).json({ success: false, message: 'The receipt changed before it could be deleted' });
+        }
 
         res.json({ success: true, message: 'Payment record deleted successfully' });
     } catch (error) {

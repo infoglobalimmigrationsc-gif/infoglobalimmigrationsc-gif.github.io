@@ -1,6 +1,7 @@
 (function () {
     'use strict';
     let homepageContentState = null;
+    let paymentSettingsState = null;
     const HERO_IMAGE_LIMIT = 3;
     const contentLabels = {
         booking: 'Appointment links',
@@ -58,6 +59,7 @@
 
         const entries = [
             ['homepage-content', 'fa-pen-to-square', 'Homepage content'],
+            ['payment-settings', 'fa-money-bill-wave', 'Payment settings'],
             ['newsletter-subscribers', 'fa-envelope-open-text', 'Newsletter subscribers'],
             ['fraud-reports', 'fa-shield-alt', 'Fraud reports']
         ];
@@ -74,6 +76,7 @@
                 const section = document.getElementById(`${id}-section`);
                 if (section) section.classList.add('active');
                 if (id === 'homepage-content') loadHomepageContent();
+                if (id === 'payment-settings') loadPaymentSettings();
                 if (id === 'newsletter-subscribers') loadSubscribers();
                 if (id === 'fraud-reports') loadFraudReports();
                 const sidebar = document.getElementById('sidebar');
@@ -88,9 +91,209 @@
 
         return {
             content: document.getElementById('homepage-content-section'),
+            payments: document.getElementById('payment-settings-section'),
             subscribers: document.getElementById('newsletter-subscribers-section'),
             reports: document.getElementById('fraud-reports-section')
         };
+    }
+
+    function buildPaymentSettingsSection(section) {
+        section.innerHTML = '';
+        const style = document.createElement('style');
+        style.textContent = `
+            .payment-editor-help{color:rgba(255,255,255,.72);line-height:1.6;margin:0 0 14px}
+            .payment-editor-group{border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:16px;margin:14px 0;background:rgba(255,255,255,.035)}
+            .payment-editor-group h2{font-size:1.08rem;color:#fff;margin:0 0 12px}
+            .payment-editor-label{display:block;margin:12px 0;color:rgba(255,255,255,.88);font-size:.86rem;font-weight:600}
+            .payment-editor-label input,.payment-editor-label textarea{display:block;width:100%;margin-top:6px;padding:10px 12px;border:1px solid rgba(255,255,255,.2);border-radius:7px;background:#fff;color:#20232a}
+            .payment-editor-label textarea{min-height:72px;resize:vertical}
+            .payment-editor-card{border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:12px;margin:10px 0;background:rgba(0,0,0,.12)}
+            .payment-editor-card>summary{cursor:pointer;color:#fff;font-weight:650}
+            .payment-editor-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+            .payment-editor-inline{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+            .payment-editor-checkbox{display:flex;align-items:center;gap:8px;color:#fff;margin:10px 0}
+        `;
+        style.id = 'paymentSettingsEditorStyles';
+        const header = make('div', 'section-header');
+        header.append(make('h1', '', 'Payment settings'));
+        header.append(button('Reload', 'btn-outline', loadPaymentSettings));
+        const description = make('p', 'payment-editor-help', 'Manage payment instructions and service prices without editing code. Applicants will see these details in their payment area.');
+        const content = make('div');
+        content.id = 'paymentSettingsEditorContent';
+        const feedback = make('p', 'payment-editor-help');
+        feedback.id = 'paymentSettingsEditorFeedback';
+        feedback.setAttribute('role', 'status');
+        const actions = make('div', 'payment-editor-actions');
+        actions.append(button('Save payment settings', 'btn-primary', savePaymentSettings));
+        section.append(style, header, description, content, actions, feedback);
+    }
+
+    function paymentField(label, value, onInput, options) {
+        const config = options || {};
+        const wrapper = make('label', 'payment-editor-label');
+        wrapper.append(document.createTextNode(label));
+        const input = document.createElement(config.multiline ? 'textarea' : 'input');
+        if (config.multiline) input.value = value || '';
+        else {
+            input.type = config.type || 'text';
+            if (config.type === 'number') input.step = '0.01';
+            if (config.type === 'number') input.min = '0';
+            input.value = value === undefined || value === null ? '' : String(value);
+        }
+        input.addEventListener('input', () => onInput(config.type === 'number' ? Number(input.value) : input.value));
+        wrapper.append(input);
+        return wrapper;
+    }
+
+    function slugify(value) {
+        return String(value || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'new-service';
+    }
+
+    function renderPaymentSettings() {
+        const content = document.getElementById('paymentSettingsEditorContent');
+        if (!content || !paymentSettingsState) return;
+        content.innerHTML = '';
+
+        const methods = make('div', 'payment-editor-group');
+        methods.append(make('h2', '', 'Payment instructions'));
+        paymentSettingsState.instructions.methods.forEach((method, index) => {
+            const card = make('div', 'payment-editor-card');
+            card.append(paymentField('Payment method name', method.name, value => { method.name = value; }));
+            card.append(paymentField('Payment details', method.details, value => { method.details = value; }, { multiline: true }));
+            const remove = button('Remove method', 'btn-outline', () => {
+                paymentSettingsState.instructions.methods.splice(index, 1);
+                renderPaymentSettings();
+            });
+            remove.disabled = paymentSettingsState.instructions.methods.length <= 1;
+            card.append(remove);
+            methods.append(card);
+        });
+        methods.append(button('Add payment method', 'btn-outline', () => {
+            const id = `payment-method-${Date.now()}`;
+            paymentSettingsState.instructions.methods.push({ id, name: '', details: '' });
+            renderPaymentSettings();
+        }));
+        methods.append(paymentField('Payment notice', paymentSettingsState.instructions.notice, value => {
+            paymentSettingsState.instructions.notice = value;
+        }, { multiline: true }));
+
+        const services = make('div', 'payment-editor-group');
+        services.append(make('h2', '', 'Service packages and fees'));
+        paymentSettingsState.services.forEach((entry, serviceIndex) => {
+            const card = document.createElement('details');
+            card.className = 'payment-editor-card';
+            const summary = make('summary', '', `${entry.name || 'New service'} — $${Number(entry.amount || 0).toFixed(2)}`);
+            card.append(summary);
+            const fields = make('div', 'payment-editor-inline');
+            fields.append(paymentField('Service name', entry.name, value => { entry.name = value; summary.textContent = `${value || 'New service'} — $${Number(entry.amount || 0).toFixed(2)}`; }));
+            fields.append(paymentField('Category', entry.category, value => { entry.category = value; }));
+            fields.append(paymentField('Full service price (USD)', entry.amount, value => {
+                entry.amount = value;
+                if (entry.installments.length === 1) entry.installments[0].amount = value;
+                summary.textContent = `${entry.name || 'New service'} — $${Number(value || 0).toFixed(2)}`;
+            }, { type: 'number' }));
+            card.append(fields);
+            card.append(make('p', 'payment-editor-help', entry.installments.length === 1
+                ? 'The full-payment stage updates with this price.'
+                : 'For split payments, stage amounts must add up exactly to the full service price.'));
+            card.append(paymentField('Description', entry.description, value => { entry.description = value; }, { multiline: true }));
+            const activeLabel = make('label', 'payment-editor-checkbox');
+            const active = document.createElement('input');
+            active.type = 'checkbox';
+            active.checked = entry.active;
+            active.addEventListener('change', () => { entry.active = active.checked; });
+            activeLabel.append(active, document.createTextNode(' Available to applicants'));
+            card.append(activeLabel);
+
+            const stageHeading = make('h3', '', 'Payment stages');
+            stageHeading.style.cssText = 'color:#fff;font-size:.95rem;margin:16px 0 8px;';
+            card.append(stageHeading);
+            entry.installments.forEach((stage, stageIndex) => {
+                const stageCard = make('div', 'payment-editor-card');
+                stageCard.append(make('strong', '', `Stage ${stageIndex + 1}`));
+                const stageFields = make('div', 'payment-editor-inline');
+                stageFields.append(paymentField('Stage label', stage.label, value => { stage.label = value; }));
+                stageFields.append(paymentField('Stage amount (USD)', stage.amount, value => { stage.amount = value; }, { type: 'number' }));
+                stageCard.append(stageFields);
+                stageCard.append(button('Remove stage', 'btn-outline', () => {
+                    entry.installments.splice(stageIndex, 1);
+                    renderPaymentSettings();
+                }));
+                stageCard.lastChild.disabled = entry.installments.length <= 1;
+                card.append(stageCard);
+            });
+            card.append(button('Add payment stage', 'btn-outline', () => {
+                entry.installments.push({
+                    id: `stage-${Date.now()}`,
+                    label: `Milestone ${entry.installments.length + 1}`,
+                    amount: 0
+                });
+                renderPaymentSettings();
+            }));
+            const removeService = button('Remove service package', 'btn-outline', () => {
+                paymentSettingsState.services.splice(serviceIndex, 1);
+                renderPaymentSettings();
+            });
+            removeService.disabled = paymentSettingsState.services.length <= 1;
+            card.append(removeService);
+            services.append(card);
+        });
+        services.append(button('Add service package', 'btn-outline', () => {
+            const name = 'New service package';
+            let id = `${slugify(name)}-${Date.now()}`;
+            while (paymentSettingsState.services.some(entry => entry.id === id)) id += '-new';
+            paymentSettingsState.services.push({
+                id,
+                name,
+                category: '',
+                amount: 0,
+                currency: 'USD',
+                description: '',
+                active: true,
+                installments: [{ id: `stage-${Date.now()}`, label: 'Full payment', amount: 0 }]
+            });
+            renderPaymentSettings();
+        }));
+        content.append(methods, services);
+    }
+
+    async function loadPaymentSettings() {
+        const feedback = document.getElementById('paymentSettingsEditorFeedback');
+        if (feedback) feedback.textContent = 'Loading payment settings…';
+        try {
+            const result = await api('payment-settings');
+            paymentSettingsState = result.settings;
+            renderPaymentSettings();
+            if (feedback) feedback.textContent = result.updatedAt ? `Last saved: ${new Date(result.updatedAt).toLocaleString()}` : 'Showing the initial service and payment defaults.';
+        } catch (error) {
+            console.error('Could not load payment settings:', error);
+            if (feedback) feedback.textContent = `Could not load payment settings: ${error.message}`;
+        }
+    }
+
+    async function savePaymentSettings() {
+        const feedback = document.getElementById('paymentSettingsEditorFeedback');
+        if (!paymentSettingsState) {
+            if (feedback) feedback.textContent = 'Load payment settings before saving.';
+            return;
+        }
+        if (feedback) feedback.textContent = 'Saving payment settings…';
+        try {
+            const result = await api('payment-settings', {
+                method: 'PUT',
+                body: JSON.stringify(paymentSettingsState)
+            });
+            paymentSettingsState = result.settings;
+            renderPaymentSettings();
+            if (feedback) feedback.textContent = result.updatedAt
+                ? `Payment settings saved. Last saved: ${new Date(result.updatedAt).toLocaleString()}`
+                : 'Payment settings saved successfully.';
+            if (typeof showToast === 'function') showToast('Payment settings saved.', 'success');
+        } catch (error) {
+            console.error('Could not save payment settings:', error);
+            if (feedback) feedback.textContent = `Could not save payment settings: ${error.message}`;
+            if (typeof showToast === 'function') showToast(`Could not save payment settings: ${error.message}`, 'error');
+        }
     }
 
     function buildContentSection(section) {
@@ -516,5 +719,6 @@
         const sections = addSectionNavigation();
         if (!sections) return;
         buildContentSection(sections.content);
+        buildPaymentSettingsSection(sections.payments);
     });
 })();

@@ -453,6 +453,14 @@
     .receipt-upload-area:hover { border-color: var(--primary-red); background: rgba(255,255,255,0.05); }
     .receipt-upload-area i { font-size: 2rem; color: var(--primary-red); margin-bottom: 8px; }
     .receipt-upload-area p { color: rgba(255,255,255,0.5); font-size: 0.8rem; }
+    .receipt-upload-area.is-disabled { opacity: .48; cursor: not-allowed; }
+    .payment-selection-panel { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 18px; margin: 16px 0; }
+    .payment-selection-panel[hidden] { display: none; }
+    .payment-selection-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 12px; }
+    .payment-selection-field { display: block; color: rgba(255,255,255,.82); font-size: .82rem; }
+    .payment-selection-field select { width: 100%; margin-top: 6px; padding: 10px 12px; border-radius: 7px; border: 1px solid rgba(255,255,255,.2); background: #fff; color: #20232a; }
+    .payment-instructions-review { border-left: 3px solid var(--primary-red); background: rgba(255,255,255,.055); padding: 14px 16px; margin-top: 14px; border-radius: 8px; color: rgba(255,255,255,.8); white-space: pre-line; }
+    .official-receipt-card { background: rgba(40,167,69,.1); border: 1px solid rgba(40,167,69,.3); padding: 14px; border-radius: 10px; margin-top: 12px; }
     
     /* Timeline */
     .timeline { position: relative; padding-left: 30px; }
@@ -932,37 +940,45 @@
         
         <div style="background: rgba(255,255,255,0.06); border-radius: 14px; padding: 20px; margin: 15px 0;">
           <h4 style="color: white; margin-bottom: 12px;"><i class="fas fa-info-circle"></i> Payment Instructions</h4>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px;">
-            <div style="background: rgba(255,255,255,0.06); padding: 15px; border-radius: 10px;">
-              <i class="fas fa-mobile-alt" style="color: var(--primary-red); font-size: 1.5rem; margin-bottom: 8px;"></i>
-              <h5 style="color: white; font-size: 0.85rem;">Mobile Money</h5>
-              <p style="color: rgba(255,255,255,0.6); font-size: 0.75rem;">Orange: +231 770562292</p>
-              <p style="color: rgba(255,255,255,0.6); font-size: 0.75rem;">Lonestar: +231 886590302</p>
-            </div>
-            <div style="background: rgba(255,255,255,0.06); padding: 15px; border-radius: 10px;">
-              <i class="fas fa-university" style="color: var(--primary-red); font-size: 1.5rem; margin-bottom: 8px;"></i>
-              <h5 style="color: white; font-size: 0.85rem;">Bank Transfer</h5>
-              <p style="color: rgba(255,255,255,0.6); font-size: 0.75rem;">UBA Liberia</p>
-              <p style="color: rgba(255,255,255,0.6); font-size: 0.75rem;">A/C: 53080500327155</p>
-            </div>
+          <div id="paymentMethodsList" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px;">
+            <p style="color: rgba(255,255,255,.6);">Loading current payment details…</p>
           </div>
+          <p id="paymentInstructionsNotice" style="color: rgba(255,255,255,.55);font-size:.78rem;margin:12px 0 0;"></p>
         </div>
         
         <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
           <button class="btn btn-primary" id="makePaymentBtn">
-            <i class="fas fa-credit-card"></i> Make a Payment
+            <i class="fas fa-credit-card"></i> Choose a Service & Pay
           </button>
           <a href="https://wa.me/qr/FUH66UTVPWZND1" target="_blank" class="whatsapp-support">
             <i class="fab fa-whatsapp"></i> WhatsApp Support
           </a>
         </div>
+
+        <div id="paymentOptionsPanel" class="payment-selection-panel" hidden>
+          <h4 style="color:white;margin:0 0 12px;"><i class="fas fa-list-check"></i> Choose your service and payment stage</h4>
+          <div class="payment-selection-grid">
+            <label class="payment-selection-field">Service package
+              <select id="paymentServiceSelect"><option value="">Loading services…</option></select>
+            </label>
+            <label class="payment-selection-field">Payment stage
+              <select id="paymentInstallmentSelect"><option value="">Select a service first</option></select>
+            </label>
+            <label class="payment-selection-field">Payment method
+              <select id="paymentMethodSelect"><option value="">Loading methods…</option></select>
+            </label>
+          </div>
+          <p id="paymentServiceDescription" style="color:rgba(255,255,255,.62);font-size:.82rem;line-height:1.5;"></p>
+          <button class="btn btn-primary" id="reviewPaymentSelectionBtn" type="button"><i class="fas fa-arrow-right"></i> Continue to payment instructions</button>
+          <div id="paymentInstructionsReview" class="payment-instructions-review" hidden></div>
+        </div>
         
         <div style="margin-top: 15px;">
           <h4 style="color: white; margin-bottom: 10px; font-size: 0.95rem;"><i class="fas fa-receipt"></i> Upload Payment Receipt</h4>
-          <div class="receipt-upload-area" id="receiptUploadArea">
+          <div class="receipt-upload-area is-disabled" id="receiptUploadArea" aria-disabled="true">
             <i class="fas fa-cloud-upload-alt"></i>
-            <p>Click to upload payment receipt (JPG, PNG, PDF)</p>
-            <input type="file" id="receiptUpload" accept=".jpg,.jpeg,.png,.pdf" style="display: none;">
+            <p id="receiptUploadPrompt">Choose a service and payment method first. Then upload proof of payment (JPG, PNG, PDF).</p>
+            <input type="file" id="receiptUpload" accept=".jpg,.jpeg,.png,.pdf" style="display: none;" disabled>
           </div>
           <div id="receiptStatus" style="margin-top: 10px;"></div>
         </div>
@@ -1507,6 +1523,8 @@
     let supportTickets = [];
     let isMongoUser = false;
     let mongoUserInfo = null;
+    let paymentSettingsState = null;
+    let currentPaymentIntent = null;
     
     const requiredDocs = [
       { id: 'passport', name: 'Passport Copy', icon: 'fa-passport', required: true },
@@ -2631,6 +2649,136 @@
       document.getElementById('pendingAmount').textContent = pending.toFixed(2);
       document.getElementById('dueAmount').textContent = due.toFixed(2);
     }
+
+    function paymentCurrency(amount) {
+      return `$${Number(amount || 0).toFixed(2)} USD`;
+    }
+
+    async function loadPaymentSettings() {
+      const methodsList = document.getElementById('paymentMethodsList');
+      const serviceSelect = document.getElementById('paymentServiceSelect');
+      const methodSelect = document.getElementById('paymentMethodSelect');
+      try {
+        const response = await fetch(`${API_URL}/payment-settings`);
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || 'Could not load payment information');
+        paymentSettingsState = result.settings;
+
+        methodsList.replaceChildren();
+        paymentSettingsState.instructions.methods.forEach(method => {
+          const card = document.createElement('div');
+          card.style.cssText = 'background:rgba(255,255,255,.06);padding:15px;border-radius:10px;';
+          const icon = document.createElement('i');
+          icon.className = /bank|transfer|uba/i.test(method.name) ? 'fas fa-university' : 'fas fa-mobile-alt';
+          icon.style.cssText = 'color:var(--primary-red);font-size:1.4rem;margin-bottom:8px;';
+          const heading = document.createElement('h5');
+          heading.textContent = method.name;
+          heading.style.cssText = 'color:white;font-size:.85rem;';
+          const details = document.createElement('p');
+          details.textContent = method.details;
+          details.style.cssText = 'color:rgba(255,255,255,.65);font-size:.78rem;white-space:pre-line;margin:6px 0 0;';
+          card.append(icon, heading, details);
+          methodsList.append(card);
+        });
+        document.getElementById('paymentInstructionsNotice').textContent = paymentSettingsState.instructions.notice || '';
+
+        serviceSelect.replaceChildren();
+        const servicePlaceholder = document.createElement('option');
+        servicePlaceholder.value = '';
+        servicePlaceholder.textContent = 'Select a service package';
+        serviceSelect.append(servicePlaceholder);
+        const servicesByCategory = new Map();
+        paymentSettingsState.services.filter(service => service.active).forEach(service => {
+          if (!servicesByCategory.has(service.category)) servicesByCategory.set(service.category, []);
+          servicesByCategory.get(service.category).push(service);
+        });
+        servicesByCategory.forEach((services, category) => {
+          const group = document.createElement('optgroup');
+          group.label = category;
+          services.forEach(service => {
+            const option = document.createElement('option');
+            option.value = service.id;
+            option.textContent = `${service.name} — ${paymentCurrency(service.amount)}`;
+            group.append(option);
+          });
+          serviceSelect.append(group);
+        });
+        methodSelect.replaceChildren();
+        const methodPlaceholder = document.createElement('option');
+        methodPlaceholder.value = '';
+        methodPlaceholder.textContent = 'Select a payment method';
+        methodSelect.append(methodPlaceholder);
+        paymentSettingsState.instructions.methods.forEach(method => {
+          const option = document.createElement('option');
+          option.value = method.id;
+          option.textContent = method.name;
+          methodSelect.append(option);
+        });
+        renderPaymentInstallments();
+      } catch (error) {
+        console.error('Could not load payment settings:', error);
+        methodsList.textContent = `Payment information could not be loaded: ${error.message}`;
+        showToast(`Could not load payment details: ${error.message}`, 'error');
+      }
+    }
+
+    function renderPaymentInstallments() {
+      const serviceSelect = document.getElementById('paymentServiceSelect');
+      const installmentSelect = document.getElementById('paymentInstallmentSelect');
+      const description = document.getElementById('paymentServiceDescription');
+      if (!paymentSettingsState) return;
+      const service = paymentSettingsState.services.find(item => item.id === serviceSelect.value);
+      installmentSelect.replaceChildren();
+      if (!service) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'Select a service first';
+        installmentSelect.append(option);
+        description.textContent = '';
+        return;
+      }
+      const servicePayments = (appData?.payments || []).filter(payment => payment.serviceId === service.id);
+      const savedSchedule = servicePayments.find(payment => Array.isArray(payment.serviceInstallments))?.serviceInstallments;
+      const installments = savedSchedule || service.installments;
+      const savedServiceName = servicePayments.find(payment => payment.serviceName)?.serviceName || service.name;
+      const savedServiceAmount = installments.reduce((sum, stage) => sum + Number(stage.amount || 0), 0);
+      const serviceOption = Array.from(serviceSelect.options).find(option => option.value === service.id);
+      if (serviceOption) serviceOption.textContent = `${savedServiceName} — ${paymentCurrency(savedServiceAmount)}${savedSchedule ? ' (existing plan)' : ''}`;
+      const completed = new Set(servicePayments.filter(payment => payment.status === 'completed').map(payment => payment.installmentId));
+      const next = installments.find(stage => !completed.has(stage.id));
+      installments.forEach(stage => {
+        const option = document.createElement('option');
+        option.value = stage.id;
+        option.disabled = completed.has(stage.id) || stage.id !== next?.id;
+        option.textContent = `${stage.label} — ${paymentCurrency(stage.amount)}${option.disabled && !completed.has(stage.id) ? ' (complete previous stage first)' : completed.has(stage.id) ? ' (paid)' : ''}`;
+        installmentSelect.append(option);
+      });
+      if (next) installmentSelect.value = next.id;
+      description.textContent = servicePayments.length
+        ? (servicePayments.find(payment => payment.serviceName)?.serviceDescription || service.description || '')
+        : (service.description || '');
+      if (!next) {
+        const option = document.createElement('option');
+        option.value = '';
+        option.textContent = 'This service has already been paid in full';
+        option.selected = true;
+        option.disabled = true;
+        installmentSelect.append(option);
+      }
+    }
+
+    document.getElementById('paymentServiceSelect').addEventListener('change', renderPaymentInstallments);
+
+    function setPaymentUploadEnabled(enabled) {
+      const area = document.getElementById('receiptUploadArea');
+      const input = document.getElementById('receiptUpload');
+      area.classList.toggle('is-disabled', !enabled);
+      area.setAttribute('aria-disabled', String(!enabled));
+      input.disabled = !enabled;
+      document.getElementById('receiptUploadPrompt').textContent = enabled
+        ? 'Click to upload the payment proof for your selected service (JPG, PNG, PDF).'
+        : 'Choose a service and payment method first. Then upload proof of payment (JPG, PNG, PDF).';
+    }
     
     // ============================================================
     // LOAD PAYMENT RECEIPT
@@ -2638,72 +2786,172 @@
     function loadPaymentReceipt() {
       const receiptStatus = document.getElementById('receiptStatus');
       const receipt = appData?.paymentReceipt || null;
-      
-      if (receipt && receipt.receiptUrl) {
-        const statusColor = receipt.status === 'verified' ? '#28a745' : '#ffc107';
-        const statusText = receipt.status === 'verified' ? 'Verified ✓' : 'Pending Verification';
-        const amount = receipt.amount ? receipt.amount.toFixed(2) : '0.00';
-        
-        receiptStatus.innerHTML = `
-          <div style="background: rgba(40, 167, 69, 0.1); padding: 10px 15px; border-radius: 8px; border: 1px solid rgba(40, 167, 69, 0.2);">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-              <div>
-                <i class="fas fa-check-circle" style="color: ${statusColor};"></i>
-                <span style="color: white;">Receipt uploaded</span>
-                <span style="color: rgba(255,255,255,0.5); font-size: 0.7rem; margin-left: 10px;">${receipt.receiptFileName || 'receipt'}</span>
-                <span style="color: rgba(255,255,255,0.5); font-size: 0.7rem; margin-left: 10px;">Amount: $${amount}</span>
-              </div>
-              <div>
-                <span style="color: ${statusColor}; font-size: 0.7rem; font-weight: 600;">${statusText}</span>
-                <a href="${receipt.receiptUrl}" target="_blank" style="color: #17a2b8; margin-left: 15px; font-size: 0.8rem;">
-                  <i class="fas fa-eye"></i> View
-                </a>
-                <span style="color: rgba(255,255,255,0.3); font-size: 0.6rem; margin-left: 10px;">
-                  ${receipt.uploadedAt ? new Date(receipt.uploadedAt).toLocaleDateString() : ''}
-                </span>
-              </div>
-            </div>
-          </div>
-        `;
-      } else {
-        receiptStatus.innerHTML = '';
+      if (!currentPaymentIntent && appData?.paymentIntent?.status === 'awaiting_receipt') {
+        currentPaymentIntent = appData.paymentIntent;
       }
+      receiptStatus.replaceChildren();
+      const pending = receipt?.status === 'pending_verification';
+      document.getElementById('makePaymentBtn').disabled = pending;
+      setPaymentUploadEnabled(Boolean(currentPaymentIntent) && !pending);
+      if (currentPaymentIntent && !pending) {
+        const review = document.getElementById('paymentInstructionsReview');
+        review.textContent = `${currentPaymentIntent.serviceName} · ${currentPaymentIntent.installmentLabel} — ${paymentCurrency(currentPaymentIntent.amount)}\n${currentPaymentIntent.paymentMethod.name}\n${currentPaymentIntent.paymentMethod.details}\nMake the exact payment shown above, then upload proof below.`;
+        review.hidden = false;
+      }
+      renderPaymentInstallments();
+
+      if (receipt && receipt.receiptUrl) {
+        const statusColor = receipt.status === 'verified' ? '#28a745' : receipt.status === 'rejected' ? '#dc3545' : '#ffc107';
+        const card = document.createElement('div');
+        card.className = 'official-receipt-card';
+        const status = document.createElement('p');
+        status.style.color = statusColor;
+        status.textContent = `Payment receipt ${receipt.status === 'verified' ? 'verified' : receipt.status === 'rejected' ? 'rejected' : 'awaiting verification'} — ${paymentCurrency(receipt.amount)}`;
+        const detail = document.createElement('p');
+        detail.style.cssText = 'color:rgba(255,255,255,.72);font-size:.82rem;margin:6px 0;';
+        detail.textContent = `${receipt.serviceName || 'Service payment'}${receipt.installmentLabel ? ` · ${receipt.installmentLabel}` : ''}`;
+        card.append(status, detail);
+        if (receipt.receiptUrl) {
+          const proofLink = document.createElement('a');
+          proofLink.href = receipt.receiptUrl;
+          proofLink.target = '_blank';
+          proofLink.rel = 'noopener noreferrer';
+          proofLink.textContent = 'View uploaded payment proof';
+          proofLink.style.color = '#9ddcff';
+          card.append(proofLink);
+        }
+        receiptStatus.append(card);
+      }
+
+      const officialReceipts = (appData?.payments || [])
+        .filter(payment => payment.officialReceipt)
+        .map(payment => payment.officialReceipt);
+      if (receipt?.officialReceipt && !officialReceipts.some(item => item.number === receipt.officialReceipt.number)) {
+        officialReceipts.unshift(receipt.officialReceipt);
+      }
+      officialReceipts.forEach(officialReceipt => {
+        const card = document.createElement('div');
+        card.className = 'official-receipt-card';
+        const heading = document.createElement('strong');
+        heading.textContent = `Official GISC receipt ${officialReceipt.number}`;
+        heading.style.color = '#7ee2a8';
+        const details = document.createElement('p');
+        details.style.cssText = 'color:rgba(255,255,255,.76);font-size:.82rem;margin:6px 0;';
+        details.textContent = `${officialReceipt.serviceName || ''}${officialReceipt.installmentLabel ? ` · ${officialReceipt.installmentLabel}` : ''} · ${paymentCurrency(officialReceipt.amount)}`;
+        const print = document.createElement('button');
+        print.type = 'button';
+        print.className = 'btn btn-outline btn-sm';
+        print.textContent = 'Print / save receipt';
+        print.addEventListener('click', () => printOfficialReceipt(officialReceipt));
+        card.append(heading, details, print);
+        receiptStatus.append(card);
+      });
     }
-    
+
+    function printOfficialReceipt(receipt) {
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        showToast('Allow pop-ups to print your receipt.', 'error');
+        return;
+      }
+      const doc = printWindow.document;
+      doc.title = `GISC Receipt ${receipt.number}`;
+      const style = doc.createElement('style');
+      style.textContent = 'body{font:16px Arial,sans-serif;color:#222;max-width:760px;margin:48px auto;padding:24px;border:1px solid #ddd}h1{color:#b51f2a}h2{font-size:1.2rem}dl{display:grid;grid-template-columns:180px 1fr;gap:12px}dt{font-weight:bold}.note{margin-top:36px;color:#666;font-size:13px}@media print{body{margin:0;border:0}}';
+      const body = doc.createElement('body');
+      const title = doc.createElement('h1');
+      title.textContent = 'GLOBAL IMMIGRATION SC';
+      const subtitle = doc.createElement('h2');
+      subtitle.textContent = 'Official Payment Receipt';
+      const number = doc.createElement('p');
+      number.textContent = `Receipt number: ${receipt.number}`;
+      const list = doc.createElement('dl');
+      [
+        ['Applicant', receipt.applicantName],
+        ['Email', receipt.applicantEmail],
+        ['Service', receipt.serviceName],
+        ['Payment stage', receipt.installmentLabel],
+        ['Amount received', paymentCurrency(receipt.amount)],
+        ['Payment method', receipt.paymentMethod],
+        ['Date issued', receipt.issuedAt ? new Date(receipt.issuedAt).toLocaleString() : '']
+      ].forEach(([label, value]) => {
+        const term = doc.createElement('dt');
+        term.textContent = label;
+        const detail = doc.createElement('dd');
+        detail.textContent = value || '—';
+        list.append(term, detail);
+      });
+      const note = doc.createElement('p');
+      note.className = 'note';
+      note.textContent = 'This receipt confirms that GISC recorded the payment described above. Third-party fees are separate unless stated in the signed service agreement.';
+      body.append(title, subtitle, number, list, note);
+      doc.head.append(style);
+      doc.body.replaceWith(body);
+      printWindow.focus();
+      printWindow.print();
+    }
+
     // ============================================================
     // MAKE PAYMENT
     // ============================================================
-    document.getElementById('makePaymentBtn').addEventListener('click', () => {
-      const amount = prompt('Enter the payment amount in USD:', '50.00');
-      if (amount === null) return;
-      
-      const parsedAmount = parseFloat(amount);
-      if (isNaN(parsedAmount) || parsedAmount <= 0) {
-        showToast('Please enter a valid amount', 'error');
+    document.getElementById('makePaymentBtn').addEventListener('click', async () => {
+      if (!paymentSettingsState) await loadPaymentSettings();
+      const panel = document.getElementById('paymentOptionsPanel');
+      panel.hidden = false;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    document.getElementById('reviewPaymentSelectionBtn').addEventListener('click', async () => {
+      const uid = isMongoUser && mongoUserInfo ? (mongoUserInfo.uid || mongoUserInfo._id) : currentUser?.uid;
+      const serviceId = document.getElementById('paymentServiceSelect').value;
+      const installmentId = document.getElementById('paymentInstallmentSelect').value;
+      const paymentMethodId = document.getElementById('paymentMethodSelect').value;
+      if (!uid || !serviceId || !installmentId || !paymentMethodId) {
+        showToast('Select a service, available payment stage, and payment method.', 'error');
         return;
       }
-      
-      alert(`📋 PAYMENT INSTRUCTIONS
-
-Amount: $${parsedAmount.toFixed(2)}
-
-💳 Mobile Money:
-   • Orange Money: +231 770562292
-   • Lonestar Money: +231 886590302
-
-🏦 Bank Transfer (UBA Liberia):
-   • Account Name: Darlington Tamba
-   • Account Number: 53080500327155
-
-✅ After payment, upload your receipt below or email to: infoglobalimmigrationsc@gmail.com`);
-      
-      window.paymentAmount = parsedAmount;
+      const button = document.getElementById('reviewPaymentSelectionBtn');
+      button.disabled = true;
+      try {
+        const response = await fetch(`${API_URL}/users/payment-intent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ uid, serviceId, installmentId, paymentMethodId })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || 'Could not prepare payment');
+        currentPaymentIntent = result.paymentIntent;
+        const review = document.getElementById('paymentInstructionsReview');
+        review.replaceChildren();
+        const intro = document.createElement('strong');
+        intro.textContent = `${currentPaymentIntent.serviceName} · ${currentPaymentIntent.installmentLabel} — ${paymentCurrency(currentPaymentIntent.amount)}`;
+        const method = document.createElement('p');
+        method.textContent = `${currentPaymentIntent.paymentMethod.name}\n${currentPaymentIntent.paymentMethod.details}`;
+        method.style.whiteSpace = 'pre-line';
+        const notice = document.createElement('p');
+        notice.textContent = result.instructions.notice || '';
+        const next = document.createElement('p');
+        next.textContent = 'Make the exact payment shown above, then upload your transaction receipt or screenshot below.';
+        review.append(intro, method, notice, next);
+        review.hidden = false;
+        setPaymentUploadEnabled(true);
+        showToast('Payment instructions are ready. Upload proof after payment.', 'success');
+      } catch (error) {
+        console.error('Could not prepare payment:', error);
+        showToast(error.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
     });
     
     // ============================================================
     // PAYMENT RECEIPT UPLOAD
     // ============================================================
     document.getElementById('receiptUploadArea').addEventListener('click', () => {
+      if (!currentPaymentIntent) {
+        showToast('Choose a service and payment method before uploading proof.', 'error');
+        return;
+      }
       document.getElementById('receiptUpload').click();
     });
     
@@ -2713,20 +2961,15 @@ Amount: $${parsedAmount.toFixed(2)}
       
       if (file.size > 5 * 1024 * 1024) {
         showToast('Receipt file must be less than 5MB', 'error');
+        e.target.value = '';
         return;
       }
-      
-      let amount = window.paymentAmount || 0;
-      if (!amount || amount <= 0) {
-        const amountInput = prompt('Enter the payment amount for this receipt:', '50.00');
-        if (amountInput === null) return;
-        amount = parseFloat(amountInput);
-        if (isNaN(amount) || amount <= 0) {
-          showToast('Please enter a valid amount', 'error');
-          return;
-        }
+      if (!currentPaymentIntent) {
+        showToast('Select a service and payment method before uploading proof.', 'error');
+        e.target.value = '';
+        return;
       }
-      
+
       showToast('Uploading receipt...', 'info');
       
       try {
@@ -2751,12 +2994,10 @@ Amount: $${parsedAmount.toFixed(2)}
         
         const receiptData = {
           uid: uid,
+          paymentIntentId: currentPaymentIntent.id,
           receiptUrl: result.url,
           receiptFileId: result.fileId,
-          receiptFileName: file.name,
-          uploadedAt: new Date().toISOString(),
-          status: 'pending_verification',
-          amount: amount
+          receiptFileName: file.name
         };
         
         const metaResponse = await fetch(`${API_URL}/users/payment-receipt`, {
@@ -2765,15 +3006,19 @@ Amount: $${parsedAmount.toFixed(2)}
           body: JSON.stringify(receiptData)
         });
         
-        if (!metaResponse.ok) throw new Error('Failed to save receipt');
+        const metaResult = await metaResponse.json();
+        if (!metaResponse.ok || !metaResult.success) throw new Error(metaResult.message || 'Failed to save receipt');
         
-        window.paymentAmount = null;
-        showToast(`Payment receipt of $${amount.toFixed(2)} uploaded successfully!`, 'success');
+        currentPaymentIntent = null;
+        setPaymentUploadEnabled(false);
+        showToast('Payment proof uploaded. GISC will review it and issue your digital receipt after confirmation.', 'success');
         await loadDashboardData();
         
       } catch (error) {
         console.error('Receipt upload error:', error);
         showToast('Failed to upload receipt: ' + error.message, 'error');
+      } finally {
+        e.target.value = '';
       }
     });
     
@@ -3943,6 +4188,7 @@ async function replyToSupportTicket(ticketId) {
         showToast('Error sending reply: ' + error.message, 'error');
     }
 }
+    loadPaymentSettings();
     console.log('✅ GISC Applicant Portal 2.0 loaded successfully');
   </script>
 </body>

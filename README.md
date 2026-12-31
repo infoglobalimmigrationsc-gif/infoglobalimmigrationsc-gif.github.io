@@ -13,13 +13,15 @@
 - **Newsletter subscribers** lists signups and allows an admin to reactivate or unsubscribe an address.
 - **Fraud reports** is the confidential review queue; admins can update a report's review status.
 - Applicants receive an application ID when registering. The public status checker requires that ID and the registered email address; it only returns status and timeline information.
+- **Payment settings** in the admin dashboard controls payment methods, service package descriptions, prices, and installment milestones. The applicant dashboard reads these settings live; payment amounts and installment order are revalidated by the API.
+- Applicants select a package, its next available payment milestone, and a payment method before uploading proof. An admin confirmation records one official GISC receipt number per verified payment; applicants can print or save verified receipts from Payment Management.
 
 The public homepage uses the Railway API configured in `js/homepage-content.js`. The API reads/writes homepage content and stores newsletter subscriptions and fraud reports in MongoDB. Its collections and indexes are initialized when the backend connects.
 
 ## Validation
 
-Run the focused homepage content and image validation tests with:
+Run the focused homepage, image, migration, and payment-settings tests with:
 
 ```sh
-node --test tests/site-content-validation.test.js tests/homepage-image-validation.test.js tests/site-content-migrations.test.js
+node --test tests/site-content-validation.test.js tests/homepage-image-validation.test.js tests/site-content-migrations.test.js tests/payment-settings.test.js
 ```
