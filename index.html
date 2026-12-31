@@ -3684,7 +3684,222 @@
     </style>
 <!-- Glass System CSS - MUST be after all other CSS -->
 <link rel="stylesheet" href="glass-system.css">
-    
+
+    <!-- Critical loading-screen styles: keep the final map loader as the only screen painted -->
+    <style>
+        #loading-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            isolation: isolate;
+            overflow: hidden;
+            background:
+                radial-gradient(ellipse at 50% 42%, rgba(126,12,25,.4), transparent 58%),
+                linear-gradient(140deg, #0c090b 0%, #1c0a0e 52%, #09080a 100%);
+            opacity: 1;
+            visibility: visible;
+            transition: opacity .55s ease, visibility 0s linear .55s;
+        }
+        #loading-screen.is-leaving { opacity: 0; visibility: hidden; pointer-events: none; }
+        #loading-screen .loading-world-map {
+            position: absolute;
+            z-index: 0;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            max-width: none;
+            max-height: none;
+            object-fit: cover;
+            opacity: .84;
+            pointer-events: none;
+            animation: loadingMapDrift 22s ease-in-out infinite alternate;
+        }
+        #loading-screen .loading-overlay {
+            position: absolute;
+            z-index: 1;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(ellipse at center, rgba(12,5,7,.1), rgba(12,5,7,.56)),
+                linear-gradient(90deg, rgba(8,4,6,.28), transparent 50%, rgba(8,4,6,.28));
+        }
+        #loading-screen .loading-content {
+            position: relative;
+            z-index: 3;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: min(520px, calc(100% - 32px));
+            max-width: none;
+            margin: auto;
+            padding: 24px;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            text-align: center;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            animation: fadeInScale .75s ease-out both;
+        }
+        #loading-screen .loading-logo {
+            position: relative;
+            display: grid;
+            width: 112px;
+            height: 112px;
+            max-width: none;
+            margin: 0 auto 28px;
+            place-items: center;
+            border: 4px solid rgba(255,255,255,.96);
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 0 7px rgba(227,6,19,.22), 0 0 42px rgba(227,6,19,.38);
+            animation: loadingLogoPulse 3s ease-in-out infinite;
+        }
+        #loading-screen .loading-logo::before {
+            position: absolute;
+            inset: -13px;
+            border: 1px solid rgba(255,188,193,.44);
+            border-top-color: #ff3945;
+            border-right-color: #ff3945;
+            border-radius: 50%;
+            content: "";
+            animation: loadingOrbit 5s linear infinite;
+        }
+        #loading-screen .loading-logo picture {
+            display: grid;
+            width: 82%;
+            height: 82%;
+            place-items: center;
+        }
+        #loading-screen .loading-logo img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            filter: none;
+            animation: none;
+        }
+        #loading-screen .loading-copy { width: 100%; min-width: 0; }
+        #loading-screen .loading-kicker {
+            margin: 0 0 11px;
+            color: #ff8991;
+            font-size: .72rem;
+            font-weight: 750;
+            letter-spacing: .24em;
+        }
+        #loading-screen .loading-text {
+            margin: 0;
+            padding: 0;
+            background: none;
+            color: #fff;
+            font-size: clamp(1.25rem, 3.5vw, 1.75rem);
+            font-weight: 750;
+            letter-spacing: .075em;
+            line-height: 1.25;
+            text-shadow: 0 2px 12px rgba(0,0,0,.4);
+            text-transform: uppercase;
+        }
+        #loading-screen .loading-subtitle {
+            margin: 8px 0 0;
+            color: rgba(255,239,240,.78);
+            font-size: .98rem;
+            line-height: 1.4;
+        }
+        #loading-screen .loading-message {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            margin: 21px 0 0;
+            color: rgba(255,239,240,.82);
+            font-size: .82rem;
+            letter-spacing: .03em;
+        }
+        #loading-screen .loading-status-dot {
+            width: 7px;
+            height: 7px;
+            flex: 0 0 7px;
+            margin: 0;
+            border-radius: 50%;
+            background: #ff3945;
+            box-shadow: 0 0 12px rgba(255,57,69,.9);
+            animation: loadingStatusPulse 1.6s ease-in-out infinite;
+        }
+        #loading-screen .loading-progress {
+            width: min(240px, 74%);
+            height: 3px;
+            margin: 25px auto 0;
+            overflow: hidden;
+            border-radius: 999px;
+            background: rgba(255,255,255,.18);
+        }
+        #loading-screen .loading-progress span {
+            display: block;
+            width: 38%;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #e30613, #ff8991, #e30613);
+            box-shadow: 0 0 12px rgba(227,6,19,.8);
+            animation: loadingProgress 1.8s ease-in-out infinite;
+        }
+        #loading-screen::after {
+            position: absolute;
+            z-index: 2;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(112deg, transparent 37%, rgba(255,105,116,.13) 49%, transparent 61%);
+            content: "";
+            transform: translateX(-100%);
+            animation: loadingMapSweep 7s ease-in-out infinite;
+        }
+        @keyframes loadingProgress {
+            from { transform: translateX(-120%); }
+            to { transform: translateX(420%); }
+        }
+        @keyframes loadingStatusPulse {
+            50% { box-shadow: 0 0 0 7px rgba(198,40,56,.03); }
+        }
+        @keyframes loadingLogoPulse {
+            50% { box-shadow: 0 0 0 7px rgba(227,6,19,.3), 0 0 56px rgba(227,6,19,.52); }
+        }
+        @keyframes loadingOrbit {
+            to { transform: rotate(360deg); }
+        }
+        @keyframes loadingMapDrift {
+            from { translate: 0 0; }
+            to { translate: 0 -7px; }
+        }
+        @keyframes loadingMapSweep {
+            0%, 18% { transform: translateX(-100%); }
+            78%, 100% { transform: translateX(100%); }
+        }
+        @media (max-width: 600px) {
+            #loading-screen .loading-world-map { left: -28%; width: 156%; opacity: .72; }
+            #loading-screen .loading-content { width: min(500px, calc(100% - 28px)); padding: 22px 14px; }
+            #loading-screen .loading-logo { width: 96px; height: 96px; margin-bottom: 24px; }
+        }
+        @media (max-height: 560px) {
+            #loading-screen .loading-logo { width: 82px; height: 82px; margin-bottom: 19px; }
+            #loading-screen .loading-message { margin-top: 14px; }
+            #loading-screen .loading-progress { margin-top: 17px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            #loading-screen .loading-world-map,
+            #loading-screen::after,
+            #loading-screen .loading-progress span,
+            #loading-screen .loading-status-dot { animation: none !important; }
+        }
+    </style>
 </head>
 <body>
 
