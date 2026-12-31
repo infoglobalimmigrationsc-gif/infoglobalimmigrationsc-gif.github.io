@@ -1066,11 +1066,7 @@
       <!-- UNIVERSITIES SECTION -->
       <div id="universities-section" class="dashboard-section">
         <h2 class="section-title"><i class="fas fa-university"></i> Universities</h2>
-        <p class="section-subtitle">Explore institutions in our network</p>
-        <p class="disclaimer">
-          Edvoy Edge is a partner login portal, not a public catalogue feed. The listings here are managed by GISC until an authorized Edvoy feed is available.
-          <a href="https://edge.edvoy.com/search" target="_blank" rel="noopener noreferrer" style="color: white; text-decoration: underline;">Open Edvoy Edge</a>
-        </p>
+        <p class="section-subtitle">Browse active institutions entered and maintained by our admissions team.</p>
         
         <div class="filter-bar">
           <select id="uniCountryFilter" onchange="loadUniversities()">
@@ -1131,7 +1127,7 @@
       <!-- APPLICATIONS SECTION -->
       <div id="applications-section" class="dashboard-section">
         <h2 class="section-title"><i class="fas fa-file-alt"></i> My Applications</h2>
-        <p class="section-subtitle">Track your application-support requests. Requests are sent to GISC staff for review, not directly to Edvoy or a university.</p>
+        <p class="section-subtitle">Track your application-support requests submitted to the GISC admissions team.</p>
         
         <div id="myApplicationsList">
           <div class="empty-state"><i class="fas fa-spinner fa-spin"></i><p>Loading applications...</p></div>
@@ -1165,7 +1161,7 @@
         </div>
         
         <div class="disclaimer">
-          <i class="fas fa-info-circle"></i> Estimates use fee data saved in the GISC catalogue; they are not live Edvoy quotations. Confirm current fees and additional expenses with the institution.
+          <i class="fas fa-info-circle"></i> Estimates use fee details entered by GISC administrators. Unlisted costs are excluded; confirm current fees and additional expenses with the institution.
         </div>
       </div>
       
@@ -2976,7 +2972,7 @@ Amount: $${parsedAmount.toFixed(2)}
       const degree = document.getElementById('oppDegreeFilter').value;
       
       try {
-        let url = `${API_URL}/opportunities?limit=50&status=published`;
+        let url = `${API_URL}/opportunities?status=published`;
         if (country) url += `&country=${encodeURIComponent(country)}`;
         if (degree) url += `&degree_level=${encodeURIComponent(degree)}`;
         
@@ -3164,7 +3160,7 @@ Amount: $${parsedAmount.toFixed(2)}
       const coverage = document.getElementById('scholarshipCoverageFilter').value;
       
       try {
-        let url = `${API_URL}/scholarships?limit=50`;
+        let url = `${API_URL}/scholarships`;
         if (country) url += `&country=${encodeURIComponent(country)}`;
         if (degree) url += `&degree_level=${encodeURIComponent(degree)}`;
         
@@ -3217,7 +3213,7 @@ Amount: $${parsedAmount.toFixed(2)}
       const partner = document.getElementById('uniPartnerFilter').value;
       
       try {
-        let url = `${API_URL}/universities?limit=50`;
+        let url = `${API_URL}/universities`;
         if (country) url += `&country=${encodeURIComponent(country)}`;
         if (partner) url += `&partner_status=${encodeURIComponent(partner)}`;
         
@@ -3264,7 +3260,7 @@ Amount: $${parsedAmount.toFixed(2)}
       const degree = document.getElementById('progDegreeFilter').value;
       
       try {
-        let url = `${API_URL}/programmes?limit=50`;
+        let url = `${API_URL}/programmes`;
         if (country) url += `&country=${encodeURIComponent(country)}`;
         if (degree) url += `&degree=${encodeURIComponent(degree)}`;
         if (search) url += `&field=${encodeURIComponent(search)}`;

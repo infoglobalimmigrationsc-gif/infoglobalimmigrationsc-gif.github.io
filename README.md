@@ -8,7 +8,8 @@
 - Image URL fields—including university logos—include an upload control for JPG, PNG, and WebP files (up to 5 MB); after upload, save the homepage to publish the image. The Edvoy and GEDU partner logos are included in the public assets.
 - Team and client-story entries open for editing automatically. Partner and university rows are labeled **Click to edit**, and newly added rows open with their editable fields.
 - Existing saved homepage content is upgraded once to add the editable hero image and the Edvoy/GEDU partner entries; the partner list remains editable afterward.
-- Edvoy Edge (`edge.edvoy.com/search`) is a partner login portal, not a public catalogue feed. Applicant listings and fee estimates use the admin-managed GISC catalogue; application-support requests are routed to GISC staff and are not submitted directly to Edvoy or a university.
+- Universities, programmes, scholarships, and opportunities are entered and maintained manually from their matching admin dashboard sections. Active or published listings are shown to applicants, and programme tuition entered by admins is used by the Cost Planner.
+- The public homepage opens with a red, animated world-map loading screen using the GISC logo; it fades away after page load and has a timeout fallback.
 - **Newsletter subscribers** lists signups and allows an admin to reactivate or unsubscribe an address.
 - **Fraud reports** is the confidential review queue; admins can update a report's review status.
 - Applicants receive an application ID when registering. The public status checker requires that ID and the registered email address; it only returns status and timeline information.

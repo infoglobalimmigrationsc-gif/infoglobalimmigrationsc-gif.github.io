@@ -14442,31 +14442,45 @@ function showReminderNotification() {
 
         #loading-screen {
             isolation: isolate;
+            transition: opacity 0.55s ease, visibility 0s linear 0.55s;
             background:
-                radial-gradient(ellipse at 50% 40%, rgba(32, 72, 125, 0.46), transparent 58%),
-                linear-gradient(140deg, #071326 0%, #0c1c35 54%, #091326 100%);
+                radial-gradient(ellipse at 50% 42%, rgba(126, 12, 25, 0.42), transparent 58%),
+                linear-gradient(140deg, #0c090b 0%, #1c0a0e 52%, #09080a 100%);
+        }
+
+        #loading-screen.is-leaving {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
         }
 
         .loading-world-map {
             position: absolute;
-            z-index: 1;
-            inset: 3% 0 auto;
+            z-index: 0;
+            inset: 0;
             width: 100%;
-            height: 94%;
-            opacity: 1;
+            height: 100%;
+            opacity: 0.84;
+            object-fit: cover;
             pointer-events: none;
+            animation: loadingMapDrift 24s ease-in-out infinite alternate;
+        }
+
+        @keyframes loadingMapDrift {
+            from { transform: scale(1); }
+            to { transform: scale(1.045); }
         }
 
         .world-map-land {
-            fill: rgba(107, 157, 211, 0.32);
-            stroke: rgba(188, 216, 248, 0.74);
+            fill: rgba(227, 6, 19, 0.38);
+            stroke: rgba(255, 188, 193, 0.68);
             stroke-width: 2;
             stroke-linejoin: round;
         }
 
         .route-line {
             fill: none;
-            stroke: rgba(255, 190, 110, 0.9);
+            stroke: rgba(255, 78, 88, 0.94);
             stroke-width: 2;
             stroke-dasharray: 6 8;
             animation: routeFlow 8s linear infinite;
@@ -14478,8 +14492,8 @@ function showReminderNotification() {
         }
 
         .world-map-points circle {
-            fill: #ffcb8c;
-            stroke: rgba(255, 255, 255, 0.78);
+            fill: #e30613;
+            stroke: rgba(255, 235, 236, 0.9);
             stroke-width: 2;
             transform-box: fill-box;
             transform-origin: center;
@@ -14499,40 +14513,81 @@ function showReminderNotification() {
         }
 
         .loading-overlay {
-            z-index: 0;
+            z-index: 1;
             background:
-                radial-gradient(ellipse at center, rgba(4, 12, 25, 0.16), rgba(4, 12, 25, 0.62)),
-                linear-gradient(90deg, rgba(4, 12, 25, 0.28), transparent 50%, rgba(4, 12, 25, 0.28));
+                radial-gradient(ellipse at center, rgba(12, 5, 7, 0.12), rgba(12, 5, 7, 0.54)),
+                linear-gradient(90deg, rgba(8, 4, 6, 0.28), transparent 50%, rgba(8, 4, 6, 0.28));
         }
 
         .loading-content {
             width: min(520px, calc(100% - 32px));
-            padding: clamp(28px, 5vw, 48px);
-            border: 1px solid rgba(226, 237, 250, 0.19);
-            border-radius: 28px;
-            background: rgba(8, 20, 39, 0.12);
-            box-shadow: 0 28px 80px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(1px);
-            -webkit-backdrop-filter: blur(1px);
+            padding: 24px;
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            box-shadow: none;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+            animation: fadeInScale 0.75s ease-out both;
         }
 
         .loading-logo {
-            max-width: 104px;
-            margin-bottom: 22px;
+            position: relative;
+            width: 112px;
+            height: 112px;
+            max-width: none;
+            margin: 0 auto 28px;
+            display: grid;
+            place-items: center;
+            border: 4px solid rgba(255, 255, 255, 0.96);
+            border-radius: 50%;
+            background: #fff;
+            box-shadow: 0 0 0 7px rgba(227, 6, 19, 0.22), 0 0 42px rgba(227, 6, 19, 0.38);
+            animation: loadingLogoPulse 3s ease-in-out infinite;
+        }
+
+        .loading-logo::before {
+            position: absolute;
+            inset: -13px;
+            border: 1px solid rgba(255, 188, 193, 0.44);
+            border-top-color: #ff3945;
+            border-right-color: #ff3945;
+            border-radius: 50%;
+            content: "";
+            animation: loadingOrbit 5s linear infinite;
+        }
+
+        .loading-logo picture {
+            display: grid;
+            width: 82%;
+            height: 82%;
+            place-items: center;
         }
 
         .loading-logo img {
-            max-height: 76px;
+            display: block;
+            width: 100%;
+            height: 100%;
+            max-width: 100%;
+            max-height: 100%;
             object-fit: contain;
             animation: none;
         }
 
+        @keyframes loadingLogoPulse {
+            50% { box-shadow: 0 0 0 7px rgba(227, 6, 19, 0.3), 0 0 56px rgba(227, 6, 19, 0.52); }
+        }
+
+        @keyframes loadingOrbit {
+            to { transform: rotate(360deg); }
+        }
+
         .loading-kicker {
-            margin-bottom: 10px;
-            color: #ffcb8c;
-            font-size: 0.7rem;
+            margin-bottom: 11px;
+            color: #ff8991;
+            font-size: 0.72rem;
             font-weight: 700;
-            letter-spacing: 0.2em;
+            letter-spacing: 0.24em;
         }
 
         .loading-text {
@@ -14540,16 +14595,18 @@ function showReminderNotification() {
             padding: 0;
             background: none;
             color: #fff;
-            font-size: clamp(1.35rem, 3vw, 1.8rem);
-            letter-spacing: -0.02em;
+            font-size: clamp(1.25rem, 3.5vw, 1.75rem);
+            font-weight: 750;
+            letter-spacing: 0.075em;
             line-height: 1.25;
             text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
             backdrop-filter: none;
+            text-transform: uppercase;
         }
 
         .loading-subtitle {
             margin-top: 8px;
-            color: rgba(235, 242, 251, 0.76);
+            color: rgba(255, 239, 240, 0.78);
             font-size: 0.98rem;
         }
 
@@ -14561,7 +14618,7 @@ function showReminderNotification() {
 
         .loading-spinner-ring .ring {
             border-width: 2px;
-            border-top-color: #ffcb8c;
+            border-top-color: #ff8991;
         }
 
         .loading-spinner-ring .ring:nth-child(2) {
@@ -14573,18 +14630,34 @@ function showReminderNotification() {
         }
 
         .loading-message {
-            margin-top: 16px;
-            color: rgba(235, 242, 251, 0.78);
+            margin-top: 21px;
+            color: rgba(255, 239, 240, 0.82);
             font-size: 0.82rem;
             letter-spacing: 0.03em;
         }
 
+        .loading-status-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            margin: 0 9px 1px 0;
+            border-radius: 50%;
+            background: #ff3945;
+            box-shadow: 0 0 12px rgba(255, 57, 69, 0.9);
+            animation: loadingDotPulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes loadingDotPulse {
+            50% { opacity: 0.45; transform: scale(0.78); }
+        }
+
         .loading-progress {
+            width: min(240px, 74%);
             height: 3px;
-            margin-top: 24px;
+            margin: 25px auto 0;
             overflow: hidden;
             border-radius: 999px;
-            background: rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.18);
         }
 
         .loading-progress span {
@@ -14592,7 +14665,8 @@ function showReminderNotification() {
             width: 38%;
             height: 100%;
             border-radius: inherit;
-            background: linear-gradient(90deg, #e30613, #ffcb8c);
+            background: linear-gradient(90deg, #e30613, #ff8991, #e30613);
+            box-shadow: 0 0 12px rgba(227, 6, 19, 0.8);
             animation: loadingProgress 1.8s ease-in-out infinite;
         }
 
@@ -15164,7 +15238,12 @@ function showReminderNotification() {
         @media (prefers-reduced-motion: reduce) {
             .route-line,
             .world-map-points circle,
-            .loading-progress span {
+            .loading-progress span,
+            .loading-world-map,
+            .loading-logo,
+            .loading-logo::before,
+            .loading-status-dot,
+            .loading-content {
                 animation: none;
             }
 
