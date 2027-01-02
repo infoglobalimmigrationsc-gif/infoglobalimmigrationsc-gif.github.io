@@ -491,7 +491,7 @@
         });
         wrapper.append(input);
         if (key === 'videoUrl') {
-            wrapper.append(make('p', 'homepage-editor-hint', 'Upload an MP4 or WebM video (up to 60 MB) to show a video here instead of the image. Clear this field to show the image again.'));
+            wrapper.append(make('p', 'homepage-editor-hint', 'Upload an MP4 or WebM video (up to 60 MB) to show a video here instead of the image. Use Remove video to show the image again, or leave both empty to show text only.'));
         }
         if (isImageUrl || isVideoUrl) {
             const picker = document.createElement('input');
@@ -501,6 +501,11 @@
             picker.setAttribute('aria-label', `Choose ${displayLabel(key).toLowerCase()} file`);
             const uploadLabel = isVideoUrl ? 'Upload video' : 'Upload image';
             const upload = button(uploadLabel, 'btn-outline', () => picker.click());
+            const remove = button(isVideoUrl ? 'Remove video' : 'Remove image', 'btn-outline', () => {
+                input.value = '';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                updateMediaPreview();
+            });
             const preview = document.createElement(isVideoUrl ? 'video' : 'img');
             if (isVideoUrl) {
                 preview.controls = true;
@@ -513,6 +518,7 @@
             preview.style.cssText = 'display:block;max-width:min(100%,320px);max-height:150px;margin-top:10px;border-radius:8px;background:#fff;object-fit:contain;';
             updateMediaPreview = () => {
                 const url = input.value.trim();
+                remove.disabled = !url;
                 if (!url) {
                     preview.hidden = true;
                     preview.removeAttribute('src');
@@ -543,7 +549,7 @@
                     picker.value = '';
                 }
             });
-            wrapper.append(upload, picker, preview);
+            wrapper.append(upload, remove, picker, preview);
             updateMediaPreview();
         }
         parent.append(wrapper);

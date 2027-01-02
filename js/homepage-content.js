@@ -132,10 +132,10 @@
         copy.append(element('h2', '', content.about.title));
         paragraphList(copy, content.about.paragraphs);
         copy.append(makeLink('portal/register.html', 'Talk with our team', 'btn btn-primary professional-inline-cta'));
-        const imageSrc = safeLink(content.about.imageUrl) || 'IMAGES.webp';
+        const imageSrc = safeLink(content.about.imageUrl);
         const buildImage = () => {
             const image = element('img');
-            image.src = imageSrc;
+            image.src = new URL(imageSrc, document.baseURI).href;
             image.alt = content.about.imageAlt || 'Global Immigration SC';
             image.loading = 'lazy';
             return image;
@@ -144,7 +144,7 @@
         if (videoUrl) {
             const video = element('video', 'professional-about-media');
             video.src = new URL(videoUrl, document.baseURI).href;
-            video.poster = new URL(imageSrc, document.baseURI).href;
+            if (imageSrc) video.poster = new URL(imageSrc, document.baseURI).href;
             video.autoplay = true;
             video.muted = true;
             video.loop = true;
@@ -153,10 +153,16 @@
             video.setAttribute('muted', '');
             video.preload = 'metadata';
             video.setAttribute('aria-label', content.about.imageAlt || 'Global Immigration SC');
-            video.addEventListener('error', () => video.replaceWith(buildImage()));
+            video.addEventListener('error', () => {
+                if (imageSrc) video.replaceWith(buildImage());
+                else video.remove();
+            });
             layout.append(copy, video);
-        } else {
+        } else if (imageSrc) {
             layout.append(copy, buildImage());
+        } else {
+            layout.classList.add('professional-about-text-only');
+            layout.append(copy);
         }
         container.append(layout);
     }
