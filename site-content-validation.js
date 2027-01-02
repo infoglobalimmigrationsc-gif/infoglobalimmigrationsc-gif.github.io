@@ -115,6 +115,7 @@ function normalizeSiteContent(input) {
             title: { maxLength: 180 },
             paragraphs: { type: 'list', maxItems: 8, maxLength: 1000 },
             imageUrl: { type: 'url', maxLength: 2048 },
+            videoUrl: { type: 'url', maxLength: 2048, optional: true },
             imageAlt: { maxLength: 240 }
         }),
         news: rows(source.news, 'news', 30, {

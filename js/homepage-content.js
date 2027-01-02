@@ -132,11 +132,32 @@
         copy.append(element('h2', '', content.about.title));
         paragraphList(copy, content.about.paragraphs);
         copy.append(makeLink('portal/register.html', 'Talk with our team', 'btn btn-primary professional-inline-cta'));
-        const image = element('img');
-        image.src = safeLink(content.about.imageUrl) || 'IMAGES.webp';
-        image.alt = content.about.imageAlt;
-        image.loading = 'lazy';
-        layout.append(copy, image);
+        const imageSrc = safeLink(content.about.imageUrl) || 'IMAGES.webp';
+        const buildImage = () => {
+            const image = element('img');
+            image.src = imageSrc;
+            image.alt = content.about.imageAlt || 'Global Immigration SC';
+            image.loading = 'lazy';
+            return image;
+        };
+        const videoUrl = safeLink(content.about.videoUrl);
+        if (videoUrl) {
+            const video = element('video', 'professional-about-media');
+            video.src = new URL(videoUrl, document.baseURI).href;
+            video.poster = new URL(imageSrc, document.baseURI).href;
+            video.autoplay = true;
+            video.muted = true;
+            video.loop = true;
+            video.playsInline = true;
+            video.setAttribute('playsinline', '');
+            video.setAttribute('muted', '');
+            video.preload = 'metadata';
+            video.setAttribute('aria-label', content.about.imageAlt || 'Global Immigration SC');
+            video.addEventListener('error', () => video.replaceWith(buildImage()));
+            layout.append(copy, video);
+        } else {
+            layout.append(copy, buildImage());
+        }
         container.append(layout);
     }
 

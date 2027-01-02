@@ -22,7 +22,8 @@
         contact: 'Contact section',
         phones: 'Phone numbers',
         emails: 'Email addresses',
-        hours: 'Office hours'
+        hours: 'Office hours',
+        videoUrl: 'Video (shown instead of the image when set)'
     };
     const listItemTemplates = {
         stats: { value: '', label: '' },
@@ -329,7 +330,7 @@
         header.append(make('h1', '', 'Homepage content & booking links'));
         const reload = button('Reload', 'btn-outline', loadHomepageContent);
         header.append(reload);
-        const description = make('p', 'homepage-editor-help', 'Choose a website section, update its fields, add or remove list items, and upload photos. Press Save changes to publish—no code editing is needed.');
+        const description = make('p', 'homepage-editor-help', 'Choose a website section, update its fields, add or remove list items, and upload photos or videos. Press Save changes to publish—no code editing is needed.');
         const categoryLabel = make('label', 'homepage-editor-label', 'Section to edit');
         const category = document.createElement('select');
         category.id = 'homepageContentCategory';
@@ -472,6 +473,9 @@
 
         const wrapper = make('label', 'homepage-editor-field');
         wrapper.append(make('span', '', displayLabel(key)));
+        const isImageUrl = /imageUrl$/i.test(key);
+        const isVideoUrl = /videoUrl$/i.test(key);
+        let updateMediaPreview = () => {};
         const isLong = typeof value === 'string' &&
             (value.length > 150 || ['description', 'quote', 'paragraphs', 'disclaimer', 'offer'].includes(key));
         const input = isLong ? document.createElement('textarea') : document.createElement('input');
@@ -479,33 +483,42 @@
         input.value = value === undefined || value === null ? '' : String(value);
         input.addEventListener('input', () => {
             setAtPath(path, input.value);
-            if (isImageUrl) updateImagePreview();
+            if (isImageUrl || isVideoUrl) updateMediaPreview();
             if (['title', 'name', 'label', 'value', 'day'].includes(path[path.length - 1])) {
                 const summary = wrapper.closest('.homepage-editor-row')?.querySelector('.homepage-editor-row-title');
                 if (summary) summary.textContent = input.value || `Item ${Number(path[path.length - 2]) + 1}`;
             }
         });
         wrapper.append(input);
-        const isImageUrl = /imageUrl$/i.test(key);
-        if (isImageUrl) {
+        if (key === 'videoUrl') {
+            wrapper.append(make('p', 'homepage-editor-hint', 'Upload an MP4 or WebM video (up to 60 MB) to show a video here instead of the image. Clear this field to show the image again.'));
+        }
+        if (isImageUrl || isVideoUrl) {
             const picker = document.createElement('input');
             picker.type = 'file';
-            picker.accept = 'image/jpeg,image/png,image/webp';
+            picker.accept = isVideoUrl ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp';
             picker.hidden = true;
             picker.setAttribute('aria-label', `Choose ${displayLabel(key).toLowerCase()} file`);
-            const upload = button('Upload image', 'btn-outline', () => picker.click());
-            const preview = document.createElement('img');
-            preview.alt = `${displayLabel(key)} preview`;
+            const uploadLabel = isVideoUrl ? 'Upload video' : 'Upload image';
+            const upload = button(uploadLabel, 'btn-outline', () => picker.click());
+            const preview = document.createElement(isVideoUrl ? 'video' : 'img');
+            if (isVideoUrl) {
+                preview.controls = true;
+                preview.muted = true;
+                preview.setAttribute('playsinline', '');
+            } else {
+                preview.alt = `${displayLabel(key)} preview`;
+            }
             preview.hidden = true;
             preview.style.cssText = 'display:block;max-width:min(100%,320px);max-height:150px;margin-top:10px;border-radius:8px;background:#fff;object-fit:contain;';
-            const updateImagePreview = () => {
+            updateMediaPreview = () => {
                 const url = input.value.trim();
                 if (!url) {
                     preview.hidden = true;
                     preview.removeAttribute('src');
                     return;
                 }
-                preview.src = url;
+                preview.src = /^(?:https?:|data:|blob:|\/)/i.test(url) ? url : `/${url.replace(/^\.?\//, '')}`;
                 preview.hidden = false;
             };
             preview.addEventListener('error', () => { preview.hidden = true; });
@@ -517,20 +530,21 @@
                 try {
                     const form = new FormData();
                     form.append('file', file);
-                    const result = await api('site-content/image', { method: 'POST', body: form });
+                    const result = await api(isVideoUrl ? 'site-content/video' : 'site-content/image', { method: 'POST', body: form });
                     input.value = result.url;
                     input.dispatchEvent(new Event('input', { bubbles: true }));
-                    if (typeof showToast === 'function') showToast('Image uploaded. Save homepage to publish it.', 'success');
+                    updateMediaPreview();
+                    if (typeof showToast === 'function') showToast(isVideoUrl ? 'Video uploaded. Save homepage to publish it.' : 'Image uploaded. Save homepage to publish it.', 'success');
                 } catch (error) {
-                    if (typeof showToast === 'function') showToast(`Could not upload image: ${error.message}`, 'error');
+                    if (typeof showToast === 'function') showToast(`Could not upload ${isVideoUrl ? 'video' : 'image'}: ${error.message}`, 'error');
                 } finally {
                     upload.disabled = false;
-                    upload.textContent = 'Upload image';
+                    upload.textContent = uploadLabel;
                     picker.value = '';
                 }
             });
             wrapper.append(upload, picker, preview);
-            updateImagePreview();
+            updateMediaPreview();
         }
         parent.append(wrapper);
     }

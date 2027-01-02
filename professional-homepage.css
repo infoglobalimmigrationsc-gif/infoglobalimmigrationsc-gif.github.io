@@ -123,7 +123,9 @@ body .section { padding: clamp(64px, 7.5vw, 104px) 0; }
 #services .service-card { border-radius: 8px; box-shadow: 0 6px 22px rgba(27,35,48,.035); }
 #services .service-card .service-icon { color: var(--brand-red); }
 .professional-about { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 6vw, 76px); align-items: center; }
-.professional-about img { display: block; width: 100%; max-height: 520px; object-fit: cover; object-position: center 35%; border-radius: 8px; }
+.professional-about img, .professional-about video { display: block; width: 100%; max-height: 520px; border-radius: 8px; }
+.professional-about img { object-fit: cover; object-position: center 35%; }
+.professional-about video { height: auto; object-fit: cover; background: #0c0f17; }
 .professional-copy p { margin: 0 0 14px; color: var(--brand-muted); line-height: 1.85; }
 .professional-inline-cta { margin-top: 25px; }
 .professional-portal { display: flex; align-items: center; justify-content: space-between; gap: 25px; border: 1px solid var(--brand-border); border-left: 4px solid var(--brand-red); border-radius: 8px; background: #fff; padding: 30px; box-shadow: 0 12px 32px rgba(32,35,42,.05); }
@@ -433,7 +435,7 @@ footer .footer-bottom { border-top: 1px solid rgba(255,255,255,.22); color: #fff
     #destinations .professional-country { gap: 8px; padding: 11px 9px; }
     .professional-country-flag { width: 30px; height: 22px; flex-basis: 30px; }
     .professional-about, .professional-founder { grid-template-columns: 1fr; }
-    .professional-about img { max-height: 350px; }
+    .professional-about img, .professional-about video { max-height: 350px; }
     .professional-portal { align-items: flex-start; flex-direction: column; }
     .professional-portal-actions { width: 100%; }
     .professional-portal-actions .btn { flex: 1; }

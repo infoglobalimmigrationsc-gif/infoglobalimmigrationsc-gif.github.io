@@ -81,6 +81,21 @@ test('supports optional university logo uploads and validates their URLs', () =>
     assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
 });
 
+test('accepts an editable about video URL and rejects unsafe video links', () => {
+    const content = validContent();
+    assert.equal(content.about.videoUrl, 'assets/GISC_Rotating_Globe.mp4');
+    assert.equal(normalizeSiteContent(content).about.videoUrl, 'assets/GISC_Rotating_Globe.mp4');
+
+    content.about.videoUrl = 'assets/custom-globe.mp4';
+    assert.equal(normalizeSiteContent(content).about.videoUrl, 'assets/custom-globe.mp4');
+
+    content.about.videoUrl = 'javascript:alert(1)';
+    assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
+
+    delete content.about.videoUrl;
+    assert.equal(normalizeSiteContent(content).about.videoUrl, '');
+});
+
 test('normalizes editable contact details and rejects invalid email addresses', () => {
     const content = validContent();
     content.contact.address = '  Monrovia Liberia  ';

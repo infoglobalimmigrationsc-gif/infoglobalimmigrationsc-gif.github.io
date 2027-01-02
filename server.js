@@ -11,6 +11,7 @@ const siteContentDefaults = require('./site-content-defaults');
 const destinationDefaults = require('./data/destinations.json');
 const { normalizeSiteContent } = require('./site-content-validation');
 const { detectImageMimeType } = require('./homepage-image-validation');
+const { detectVideoMimeType } = require('./homepage-video-validation');
 const { migrateHomepageContent } = require('./site-content-migrations');
 const { DEFAULT_PAYMENT_SETTINGS, normalizePaymentSettings } = require('./payment-settings');
 const { planLegacyReceiptBackfill } = require('./payment-receipts');
@@ -3258,6 +3259,15 @@ const homepageImageUpload = multer({
     }
 });
 
+const homepageVideoUpload = multer({
+    storage,
+    limits: { fileSize: 60 * 1024 * 1024, files: 1 },
+    fileFilter: (req, file, cb) => {
+        if (['video/mp4', 'video/webm'].includes(file.mimetype)) cb(null, true);
+        else cb(new Error('Choose an MP4 or WebM video.'));
+    }
+});
+
 app.post('/api/upload', upload.single('file'), async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
@@ -3300,11 +3310,44 @@ app.get('/api/file/:id', async (req, res) => {
 
     try {
         const fileId = new ObjectId(req.params.id);
-        const file = await db.collection('documents.files').findOne({ _id: fileId }, { projection: { metadata: 1 } });
+        const file = await db.collection('documents.files').findOne({ _id: fileId }, { projection: { metadata: 1, length: 1 } });
         if (!file) return res.status(404).json({ success: false, message: 'File not found' });
-        if (['image/jpeg', 'image/png', 'image/webp'].includes(file.metadata && file.metadata.mimeType)) {
-            res.set('Content-Type', file.metadata.mimeType);
+        const inlineType = ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm'].includes(file.metadata && file.metadata.mimeType)
+            ? file.metadata.mimeType
+            : null;
+        if (inlineType) res.set('Content-Type', inlineType);
+
+        if (inlineType && inlineType.startsWith('video/') && file.length) {
+            res.set('Accept-Ranges', 'bytes');
+            const range = req.headers.range;
+            if (range) {
+                const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+                if (match) {
+                    let start = match[1] === '' ? null : parseInt(match[1], 10);
+                    let end = match[2] === '' ? null : parseInt(match[2], 10);
+                    if (start === null && end !== null) {
+                        start = Math.max(0, file.length - end);
+                        end = file.length - 1;
+                    }
+                    if (start !== null && end === null) end = file.length - 1;
+                    if (start === null || Number.isNaN(start) || Number.isNaN(end) || start > end || start >= file.length) {
+                        res.status(416).set('Content-Range', `bytes */${file.length}`);
+                        res.end();
+                        return;
+                    }
+                    end = Math.min(end, file.length - 1);
+                    res.status(206);
+                    res.set('Content-Range', `bytes ${start}-${end}/${file.length}`);
+                    res.set('Content-Length', String(end - start + 1));
+                    const partialStream = bucket.openDownloadStream(fileId, { start, end: end + 1 });
+                    partialStream.on('error', () => res.destroy());
+                    partialStream.pipe(res);
+                    return;
+                }
+            }
+            res.set('Content-Length', String(file.length));
         }
+
         const downloadStream = bucket.openDownloadStream(fileId);
         downloadStream.on('error', () => res.status(404).json({ success: false, message: 'File not found' }));
         downloadStream.pipe(res);
@@ -7202,7 +7245,7 @@ app.delete('/api/admin/resources/:id', authenticateToken, async (req, res) => {
 // ============================================================
 // HOMEPAGE CONTENT, NEWSLETTER, FRAUD REPORTS, AND PUBLIC STATUS
 // ============================================================
-const HOMEPAGE_CONTENT_VERSION = 4;
+const HOMEPAGE_CONTENT_VERSION = 5;
 
 async function loadStoredHomepageContent(stored) {
     if (!stored) return DEFAULT_HOME_CONTENT;
@@ -7281,6 +7324,45 @@ app.post('/api/admin/site-content/image', authenticateAdmin, (req, res, next) =>
     } catch (error) {
         console.error('Error uploading homepage image:', error);
         res.status(500).json({ success: false, message: 'Could not store homepage image.' });
+    }
+});
+
+app.post('/api/admin/site-content/video', authenticateAdmin, (req, res, next) => {
+    homepageVideoUpload.single('file')(req, res, error => {
+        if (error) {
+            const message = error.code === 'LIMIT_FILE_SIZE'
+                ? 'Video must be 60 MB or smaller.'
+                : error.message || 'Could not upload video.';
+            return res.status(400).json({ success: false, message });
+        }
+        next();
+    });
+}, async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, message: 'Choose a video to upload.' });
+    const contentType = detectVideoMimeType(req.file.buffer);
+    if (!contentType || contentType !== req.file.mimetype) {
+        return res.status(400).json({ success: false, message: 'The uploaded file is not a supported video.' });
+    }
+    if (!db || !bucket) return res.status(503).json({ success: false, message: 'Video storage is temporarily unavailable.' });
+
+    try {
+        const extension = { 'video/mp4': 'mp4', 'video/webm': 'webm' }[contentType];
+        const uploadStream = bucket.openUploadStream(`homepage-${uuidv4()}.${extension}`, {
+            contentType,
+            metadata: { purpose: 'homepage-video', mimeType: contentType, uploadedBy: req.user.email || '', uploadedAt: new Date() }
+        });
+        await new Promise((resolve, reject) => {
+            uploadStream.once('error', reject);
+            uploadStream.once('finish', resolve);
+            uploadStream.end(req.file.buffer);
+        });
+        res.status(201).json({
+            success: true,
+            url: `https://gisc-app-production.up.railway.app/api/file/${uploadStream.id}`
+        });
+    } catch (error) {
+        console.error('Error uploading homepage video:', error);
+        res.status(500).json({ success: false, message: 'Could not store homepage video.' });
     }
 });
 

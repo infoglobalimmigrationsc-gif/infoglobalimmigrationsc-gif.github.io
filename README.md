@@ -6,6 +6,7 @@
 - Free and paid appointment calendar URLs are in `booking.freeUrl` and `booking.paidUrl`.
 - Hero imagery (up to three automatically rotating background images), news items, statistics, services, destinations, partners, testimonials, founder message, team, newsletter copy, fraud-report copy, and the contact section (head office title, address, phone numbers, email addresses with labels, office hours, and the office/WhatsApp buttons) are editable from that same content editor.
 - Image URL fields—including university logos—include an upload control for JPG, PNG, and WebP files (up to 5 MB); after upload, save the homepage to publish the image. The Edvoy and GEDU partner logos are included in the public assets.
+- The About section ("Guidance for the journey ahead") supports either an image or a video. Its **Video** field has an upload control for MP4/WebM files (up to 60 MB): when set, the video plays automatically (muted, looping) instead of the image; clear the field to show the image again. The bundled `assets/GISC_Rotating_Globe.mp4` is the default and is seeded for previously saved content once.
 - Team and client-story entries open for editing automatically. Partner and university rows are labeled **Click to edit**, and newly added rows open with their editable fields.
 - Existing saved homepage content is upgraded once to carry its current hero image into the slideshow, add the Edvoy/GEDU partner entries, and seed the contact section; both remain editable afterward.
 - Universities, programmes, scholarships, and opportunities are entered and maintained manually from their matching admin dashboard sections. Active or published listings are shown to applicants, and programme tuition entered by admins is used by the Cost Planner.
@@ -28,5 +29,5 @@ The public homepage uses the Railway API configured in `js/homepage-content.js`.
 Run the focused homepage, image, migration, and payment-settings tests with:
 
 ```sh
-node --test tests/site-content-validation.test.js tests/homepage-image-validation.test.js tests/site-content-migrations.test.js tests/payment-settings.test.js tests/payment-receipts.test.js tests/application-workflow.test.js
+node --test tests/site-content-validation.test.js tests/homepage-image-validation.test.js tests/homepage-video-validation.test.js tests/site-content-migrations.test.js tests/payment-settings.test.js tests/payment-receipts.test.js tests/application-workflow.test.js
 ```

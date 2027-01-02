@@ -32,6 +32,7 @@
                 'We value clear communication, responsible guidance, and support tailored to each client’s goals.'
             ],
             imageUrl: 'IMAGES.webp',
+            videoUrl: 'assets/GISC_Rotating_Globe.mp4',
             imageAlt: 'Students and professionals preparing for international opportunities'
         },
         news: [

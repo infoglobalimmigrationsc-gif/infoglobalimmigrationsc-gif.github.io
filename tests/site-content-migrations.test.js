@@ -30,6 +30,20 @@ test('adds default contact details to content saved before contact editing', () 
     assert.equal(migrated.contact.hours.length, 6);
 });
 
+test('seeds the about video for content saved before video support and keeps custom videos', () => {
+    const legacy = JSON.parse(JSON.stringify(defaults));
+    delete legacy.about.videoUrl;
+    assert.equal(migrateHomepageContent(legacy, defaults).about.videoUrl, 'assets/GISC_Rotating_Globe.mp4');
+
+    const custom = JSON.parse(JSON.stringify(defaults));
+    custom.about.videoUrl = 'assets/custom.mp4';
+    assert.equal(migrateHomepageContent(custom, defaults).about.videoUrl, 'assets/custom.mp4');
+
+    const cleared = JSON.parse(JSON.stringify(defaults));
+    cleared.about.videoUrl = '';
+    assert.equal(migrateHomepageContent(cleared, defaults).about.videoUrl, '');
+});
+
 test('preserves a custom legacy hero image when adding slideshow content', () => {
     const legacy = JSON.parse(JSON.stringify(defaults));
     legacy.hero.imageUrl = 'assets/custom-hero.webp';
