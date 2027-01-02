@@ -2717,20 +2717,20 @@
                     const completedPayments = payments.filter(p => p.status === 'completed');
                     const completedAmount = completedPayments.reduce((total, payment) => total + (Number(payment.amount) || 0), 0);
 
-                    if (receipt?.status === 'pending_verification' || pendingPayment) {
+                    // Base the state on the submitted receipt so leftover payment records
+                    // (agent initial fees, old confirmations) never look confirmable.
+                    if (receipt?.status === 'pending_verification') {
                         paymentStatus = 'pending';
-                        amount = Number(receipt?.amount || pendingPayment?.amount || 0);
-                    } else if (receipt?.status === 'rejected' || rejectedPayment) {
+                        amount = Number(receipt.amount || pendingPayment?.amount || 0);
+                    } else if (receipt?.status === 'rejected') {
                         paymentStatus = 'rejected';
-                        amount = Number(receipt?.amount || rejectedPayment?.amount || 0);
-                    } else if (completedPayments.length > 0) {
+                        amount = Number(receipt.amount || rejectedPayment?.amount || 0);
+                    } else if (receipt?.status === 'verified' || completedPayments.length > 0) {
                         paymentStatus = 'paid';
-                        amount = completedAmount;
+                        amount = completedPayments.length > 0 ? completedAmount : Number(receipt?.amount || 0);
                     } else if (receipt && receipt.amount > 0) {
-                        if (receipt.status === 'verified') { paymentStatus = 'paid'; amount = receipt.amount; }
-                        else if (receipt.status === 'pending_verification') { paymentStatus = 'pending'; amount = receipt.amount; }
-                        else if (receipt.status === 'rejected') { paymentStatus = 'rejected'; amount = receipt.amount; }
-                        else { paymentStatus = 'due'; amount = receipt.amount || 0; }
+                        paymentStatus = 'due';
+                        amount = Number(receipt.amount);
                     }
 
                     const latestPayment = pendingPayment || rejectedPayment || completedPayments[completedPayments.length - 1];

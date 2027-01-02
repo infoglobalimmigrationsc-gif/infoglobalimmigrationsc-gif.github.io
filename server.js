@@ -13,6 +13,7 @@ const { normalizeSiteContent } = require('./site-content-validation');
 const { detectImageMimeType } = require('./homepage-image-validation');
 const { migrateHomepageContent } = require('./site-content-migrations');
 const { DEFAULT_PAYMENT_SETTINGS, normalizePaymentSettings } = require('./payment-settings');
+const { planLegacyReceiptBackfill } = require('./payment-receipts');
 
 const app = express();
 const defaultHomepageContent = JSON.parse(JSON.stringify(siteContentDefaults));
@@ -3372,6 +3373,11 @@ app.post('/api/admin/sync-users', authenticateToken, async (req, res) => {
 app.get('/api/admin/applications', authenticateToken, async (req, res) => {
     try {
         const applications = await db.collection('applications').find({}).toArray();
+        try {
+            await backfillLegacyOfficialReceipts(applications);
+        } catch (error) {
+            console.warn('Could not issue legacy payment receipts:', error.message);
+        }
         
         console.log('📋 Total applications found:', applications.length);
         
@@ -3932,6 +3938,13 @@ app.get('/api/users/:uid/full', async (req, res) => {
         const user = await db.collection('users').findOne({ uid: uid });
         if (!user) return res.status(404).json({ success: false, message: 'User not found' });
         const application = await db.collection('applications').findOne({ uid: uid });
+        if (application) {
+            try {
+                await backfillLegacyOfficialReceipts([application]);
+            } catch (error) {
+                console.warn('Could not issue legacy payment receipt:', error.message);
+            }
+        }
         res.json({ success: true, user: user, application: application || null });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -4569,6 +4582,31 @@ app.delete('/api/admin/notifications/:id', authenticateToken, async (req, res) =
 // ============================================================
 // PAYMENT MANAGEMENT - ADMIN ENDPOINTS
 // ============================================================
+function nextOfficialReceiptNumber(at) {
+    return `GISC-${at.slice(0, 10).replace(/-/g, '')}-${uuidv4().replace(/-/g, '').toUpperCase()}`;
+}
+
+// Issues official receipts for payments confirmed before digital receipts existed.
+async function backfillLegacyOfficialReceipts(applications) {
+    const issued = [];
+    for (const application of applications || []) {
+        const now = new Date().toISOString();
+        const plan = planLegacyReceiptBackfill(application, nextOfficialReceiptNumber(now), now);
+        if (!plan) continue;
+        const filter = { 'paymentReceipt.status': 'verified', 'paymentReceipt.officialReceipt': null };
+        if (application._id) filter._id = application._id;
+        else filter.uid = application.uid;
+        const result = await db.collection('applications').updateOne(filter, {
+            $set: { paymentReceipt: plan.receipt, payments: plan.payments, updatedAt: new Date() }
+        });
+        if (result.modifiedCount === 0) continue;
+        application.paymentReceipt = plan.receipt;
+        application.payments = plan.payments;
+        issued.push(plan.officialReceipt);
+    }
+    return issued;
+}
+
 app.put('/api/admin/payments/confirm', authenticateToken, async (req, res) => {
     try {
         const { uid } = req.body;
@@ -4578,17 +4616,25 @@ app.put('/api/admin/payments/confirm', authenticateToken, async (req, res) => {
         if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
 
         const receipt = application.paymentReceipt || {};
-        if (receipt.status === 'verified' && receipt.officialReceipt) {
-            return res.json({ success: true, message: 'Payment was already confirmed', amount: receipt.amount, officialReceipt: receipt.officialReceipt });
+        if (receipt.status === 'verified') {
+            if (receipt.officialReceipt) {
+                return res.json({ success: true, message: 'Payment was already confirmed', amount: receipt.amount, officialReceipt: receipt.officialReceipt });
+            }
+            const issued = await backfillLegacyOfficialReceipts([application]);
+            if (issued.length) {
+                return res.json({
+                    success: true,
+                    message: 'Payment was already confirmed — official receipt issued',
+                    amount: issued[0].amount,
+                    officialReceipt: issued[0]
+                });
+            }
+            return res.status(409).json({ success: false, message: 'The confirmed payment could not be issued a receipt because its amount is invalid' });
         }
         if (receipt.status !== 'pending_verification') {
             return res.status(409).json({ success: false, message: 'There is no pending payment to confirm' });
         }
         const isLegacyReceipt = !receipt.paymentIntentId;
-        const amount = Number(receipt.amount);
-        if (!Number.isFinite(amount) || amount <= 0) {
-            return res.status(409).json({ success: false, message: 'The pending payment amount is invalid' });
-        }
         const pendingPayment = (application.payments || []).find(payment =>
             payment.status === 'pending' && (isLegacyReceipt
                 ? payment.receiptUrl === receipt.receiptUrl
@@ -4596,6 +4642,10 @@ app.put('/api/admin/payments/confirm', authenticateToken, async (req, res) => {
         );
         if (!pendingPayment) {
             return res.status(409).json({ success: false, message: 'The payment record could not be matched to this receipt' });
+        }
+        const amount = Number(receipt.amount) || Number(pendingPayment.amount) || 0;
+        if (!Number.isFinite(amount) || amount <= 0) {
+            return res.status(409).json({ success: false, message: 'The pending payment amount is invalid' });
         }
         const applicant = await db.collection('applicants').findOne({ userId: uid });
         const user = await db.collection('users').findOne({ uid });
