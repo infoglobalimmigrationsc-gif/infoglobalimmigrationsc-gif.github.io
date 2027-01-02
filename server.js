@@ -14,6 +14,7 @@ const { detectImageMimeType } = require('./homepage-image-validation');
 const { migrateHomepageContent } = require('./site-content-migrations');
 const { DEFAULT_PAYMENT_SETTINGS, normalizePaymentSettings } = require('./payment-settings');
 const { planLegacyReceiptBackfill } = require('./payment-receipts');
+const { buildStatusUpdate, reviewDocument, normalizeApplicationStatus } = require('./application-workflow');
 
 const app = express();
 const defaultHomepageContent = JSON.parse(JSON.stringify(siteContentDefaults));
@@ -40,6 +41,19 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 const MONGODB_URI = process.env.MONGODB_URI || "mongodb://giscadmin:GISCsecure2024!@ac-lfqluos-shard-00-00.rkaqbht.mongodb.net:27017,ac-lfqluos-shard-00-01.rkaqbht.mongodb.net:27017,ac-lfqluos-shard-00-02.rkaqbht.mongodb.net:27017/gisc-app?ssl=true&replicaSet=atlas-r7gnc7-shard-0&authSource=admin&retryWrites=true&w=majority&appName=GISCAPP0";
 
 let db;
+
+// Portal users are keyed by uid; applications created by agents were stored under userId only.
+// Finds by uid first, then adopts a userId-only application by linking its uid.
+async function findApplicationForUser(uid) {
+    if (!uid) return null;
+    const applications = db.collection('applications');
+    let application = await applications.findOne({ uid });
+    if (application) return application;
+    application = await applications.findOne({ userId: uid });
+    if (!application) return null;
+    await applications.updateOne({ _id: application._id }, { $set: { uid, updatedAt: new Date() } });
+    return { ...application, uid };
+}
 let bucket;
 let client;
 
@@ -862,6 +876,10 @@ app.post('/api/agent/applicants', authenticateAgent, async (req, res) => {
                 password: hashedPassword,
                 resetToken: null,
                 resetTokenExpiry: null,
+                agentId: agentId,
+                agentName: agent.fullName || '',
+                agentReferralCode: agent.referralCode || '',
+                accountSource: 'agent',
                 // Education fields (populated from applicant data)
                 highest_qualification: highestQualification || '',
                 intended_programme: programmeInterest || '',
@@ -926,6 +944,7 @@ app.post('/api/agent/applicants', authenticateAgent, async (req, res) => {
         // ============================================================
         const applicationData = {
             applicantId: applicantId,
+            uid: userId,
             userId: userId,
             agentId: agentId,
             agentReferralCode: agent.referralCode,
@@ -934,12 +953,25 @@ app.post('/api/agent/applicants', authenticateAgent, async (req, res) => {
             phone: phone,
             service: serviceRequested,
             destination: countryOfInterest,
-            status: 'Lead',
-            stage: 'Lead',
+            status: 'submitted',
+            stage: 'submitted',
             paymentStatus: 'No Payment',
             totalServiceFee: 0,
             amountReceived: 0,
             amountRemaining: 0,
+            personalInfo: {
+                name: fullName,
+                email: email.toLowerCase(),
+                phone: phone || '',
+                countryOfInterest: countryOfInterest || ''
+            },
+            applicationStages: {
+                personal_info: { completed: true, status: 'completed', completedAt: new Date().toISOString() },
+                document_upload: { completed: false, status: 'pending' },
+                payment: { completed: false, status: 'pending' },
+                review: { completed: false, status: 'pending' },
+                approval: { completed: false, status: 'pending' }
+            },
             milestones: [
                 {
                     milestone: 'Applicant Registered',
@@ -958,6 +990,7 @@ app.post('/api/agent/applicants', authenticateAgent, async (req, res) => {
             ],
             documents: {},
             payments: [],
+            notifications: [],
             commissions: [],
             createdAt: new Date(),
             updatedAt: new Date()
@@ -986,7 +1019,7 @@ app.post('/api/agent/applicants', authenticateAgent, async (req, res) => {
         
         const paymentRecord = {
             amount: initialFee,
-            status: 'pending',
+            status: 'due',
             description: `Initial service fee for ${serviceRequested}`,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString(),
@@ -1166,37 +1199,49 @@ app.post('/api/agent/applicants/:applicantId/documents', authenticateAgent, asyn
             }
         );
         
-        // Update application document
-        await db.collection('applications').updateOne(
-            { applicantId: applicantId },
-            {
-                $set: { updatedAt: new Date() },
-                $push: { 
-                    [`documents.${docType}`]: docData,
-                    uploadHistory: {
-                        filename: fileName || 'Unknown',
-                        docType: docType,
-                        timestamp: new Date().toISOString(),
-                        status: 'submitted'
+        // Update application documents: single-file slots keep one latest copy, other_documents keeps a list
+        const application = await db.collection('applications').findOne({ applicantId: applicantId });
+        if (application) {
+            const docPath = docType === 'other_documents'
+                ? null
+                : `documents.${docType}`;
+            const docUpdate = docPath
+                ? { $set: { updatedAt: new Date(), [docPath]: docData } }
+                : { $set: { updatedAt: new Date() } };
+            if (!docPath) {
+                const existing = application.documents && application.documents.other_documents;
+                const list = Array.isArray(existing) ? existing : (existing ? [existing] : []);
+                docUpdate.$set['documents.other_documents'] = [...list, docData];
+            }
+            await db.collection('applications').updateOne(
+                { _id: application._id },
+                {
+                    ...docUpdate,
+                    $push: {
+                        uploadHistory: {
+                            filename: fileName || 'Unknown',
+                            docType: docType,
+                            timestamp: new Date().toISOString(),
+                            status: 'submitted'
+                        },
+                        timeline: {
+                            event: 'Document Uploaded',
+                            description: `${docType.replace('_', ' ')} uploaded by agent`,
+                            date: new Date().toISOString(),
+                            actor: 'Agent'
+                        },
+                        notifications: {
+                            id: uuidv4(),
+                            title: 'Document uploaded for you',
+                            message: `Your agent uploaded ${docType.replace(/_/g, ' ')} to your application.`,
+                            icon: 'fa-file-alt',
+                            read: false,
+                            createdAt: new Date().toISOString()
+                        }
                     }
                 }
-            }
-        );
-        
-        // Add timeline entry
-        await db.collection('applications').updateOne(
-            { applicantId: applicantId },
-            {
-                $push: {
-                    timeline: {
-                        event: 'Document Uploaded',
-                        description: `${docType.replace('_', ' ')} uploaded by agent`,
-                        date: new Date().toISOString(),
-                        actor: 'Agent'
-                    }
-                }
-            }
-        );
+            );
+        }
         
         res.json({
             success: true,
@@ -3302,15 +3347,33 @@ app.get('/api/admin/users', authenticateToken, async (req, res) => {
             if (app.uid) appMap[app.uid] = app;
             if (app.userId) appMap[app.userId] = app;
         });
+
+        const applicants = await db.collection('applicants').find({}).toArray();
+        const agents = await db.collection('agents').find({}).toArray();
+        const agentMap = {};
+        agents.forEach(agent => { agentMap[agent.agentId] = agent; });
+        const applicantByUser = {};
+        applicants.forEach(applicant => {
+            if (applicant.userId) applicantByUser[applicant.userId] = applicant;
+            if (applicant.email) applicantByUser[String(applicant.email).toLowerCase()] = applicant;
+        });
+
         const enrichedUsers = users.map(user => {
             const app = appMap[user.uid] || appMap[user.userId] || null;
+            const applicant = applicantByUser[user.uid] || applicantByUser[String(user.email || '').toLowerCase()] || null;
+            const agentId = user.agentId || (applicant && applicant.agentId) || null;
+            const agent = agentId ? agentMap[agentId] : null;
             return {
                 ...user,
                 application: app,
                 documentCount: app && app.documents ? Object.keys(app.documents).length : 0,
                 applicationStatus: app ? app.status : 'no_application',
                 uploadHistory: app ? app.uploadHistory || [] : [],
-                paymentReceipt: app ? app.paymentReceipt || null : null
+                paymentReceipt: app ? app.paymentReceipt || null : null,
+                agentId: agentId || null,
+                agentName: agent ? agent.fullName : (user.agentName || ''),
+                registeredBy: agentId ? 'agent' : 'self',
+                applicantId: applicant ? applicant.applicantId : null
             };
         });
         res.json({ success: true, users: enrichedUsers });
@@ -3344,11 +3407,21 @@ app.post('/api/admin/users', authenticateToken, async (req, res) => {
 
 app.delete('/api/admin/users/:id', authenticateToken, async (req, res) => {
     try {
-        const result = await db.collection('users').deleteOne({ _id: new ObjectId(req.params.id) });
-        if (result.deletedCount === 0) {
+        const user = await db.collection('users').findOne({ _id: new ObjectId(req.params.id) });
+        if (!user) {
             return res.status(404).json({ success: false, message: 'User not found' });
         }
-        res.json({ success: true });
+        const identifiers = [user.uid, user._id.toString()].filter(Boolean);
+        await db.collection('applications').deleteMany({
+            $or: [{ uid: { $in: identifiers } }, { userId: { $in: identifiers } }]
+        });
+        if (user.email) {
+            await db.collection('applicants').deleteMany({
+                $or: [{ userId: { $in: identifiers } }, { email: String(user.email).toLowerCase() }]
+            });
+        }
+        await db.collection('users').deleteOne({ _id: user._id });
+        res.json({ success: true, message: 'User and linked application records deleted' });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
     }
@@ -3499,14 +3572,140 @@ app.get('/api/admin/applications/:id', authenticateToken, async (req, res) => {
 
 app.put('/api/admin/applications/:id', authenticateToken, async (req, res) => {
     try {
-        const { status } = req.body;
+        const applicationId = new ObjectId(req.params.id);
+        const application = await db.collection('applications').findOne({ _id: applicationId });
+        if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
+
+        const { status, note } = req.body || {};
+        if (!normalizeApplicationStatus(status)) {
+            return res.status(400).json({ success: false, message: 'Choose a valid application status' });
+        }
+        const update = buildStatusUpdate(application, {
+            status,
+            note,
+            actor: req.user?.email || 'admin',
+            notificationId: uuidv4()
+        });
+        if (!update) return res.status(400).json({ success: false, message: 'Choose a valid application status' });
+
         const result = await db.collection('applications').updateOne(
-            { _id: new ObjectId(req.params.id) },
-            { $set: { status, updatedAt: new Date() } }
+            { _id: applicationId },
+            {
+                $set: { ...update.set, updatedAt: new Date() },
+                $push: { timeline: update.timeline, notifications: update.notification }
+            }
         );
         if (result.matchedCount === 0) return res.status(404).json({ success: false, message: 'Application not found' });
-        res.json({ success: true });
+
+        if (update.applicantStatus && application.applicantId) {
+            await db.collection('applicants').updateOne(
+                { applicantId: application.applicantId },
+                { $set: { status: update.applicantStatus, updatedAt: new Date() } }
+            );
+        }
+        if (application.agentId) {
+            await db.collection('agent_notifications').insertOne({
+                agentId: application.agentId,
+                title: `Application ${update.label}`,
+                message: `${application.applicantName || 'An applicant'} moved to ${update.label}.${note ? ` Note: ${note}` : ''}`,
+                type: 'application',
+                read: false,
+                createdAt: new Date(),
+                link: `/applications`
+            });
+        }
+        await db.collection('audit_logs').insertOne({
+            action: 'APPLICATION_STATUS_UPDATED',
+            applicationId: String(applicationId),
+            applicantId: application.applicantId || null,
+            oldStatus: application.status || 'draft',
+            newStatus: update.status,
+            note: note || '',
+            updatedBy: req.user?.email || 'admin',
+            timestamp: new Date()
+        });
+
+        const updated = await db.collection('applications').findOne({ _id: applicationId });
+        res.json({ success: true, message: `Application moved to ${update.label}`, application: updated });
     } catch (error) {
+        console.error('Error updating application status:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+app.put('/api/admin/applications/:id/documents', authenticateToken, async (req, res) => {
+    try {
+        const applicationId = new ObjectId(req.params.id);
+        const application = await db.collection('applications').findOne({ _id: applicationId });
+        if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
+
+        const { docType, fileId, status, note } = req.body || {};
+        const review = reviewDocument(application.documents || {}, {
+            docType,
+            fileId,
+            status,
+            note,
+            actor: req.user?.email || 'admin',
+            notificationId: uuidv4()
+        });
+        if (!review) {
+            return res.status(400).json({ success: false, message: 'That document could not be found on this application' });
+        }
+
+        await db.collection('applications').updateOne(
+            { _id: applicationId },
+            {
+                $set: { documents: review.documents, updatedAt: new Date() },
+                $push: { timeline: review.timeline, notifications: review.notification }
+            }
+        );
+        if (application.applicantId) {
+            const applicant = await db.collection('applicants').findOne({ applicantId: application.applicantId });
+            if (applicant && Array.isArray(applicant.documents)) {
+                const documents = applicant.documents.map(entry =>
+                    entry && String(entry.fileId || '') === String(fileId)
+                        ? { ...entry, status: review.status, reviewedAt: review.document.reviewedAt, reviewedBy: review.document.reviewedBy, reviewNote: review.document.reviewNote }
+                        : entry
+                );
+                await db.collection('applicants').updateOne(
+                    { applicantId: application.applicantId },
+                    { $set: { documents, updatedAt: new Date() } }
+                );
+            }
+        }
+
+        res.json({ success: true, message: `Document ${review.status.replace('_', ' ')}`, document: review.document });
+    } catch (error) {
+        console.error('Error reviewing document:', error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+});
+
+app.delete('/api/admin/applications/:id', authenticateToken, async (req, res) => {
+    try {
+        const applicationId = new ObjectId(req.params.id);
+        const application = await db.collection('applications').findOne({ _id: applicationId });
+        if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
+
+        await db.collection('applications').deleteOne({ _id: applicationId });
+        if (application.applicantId) {
+            await db.collection('applicants').updateOne(
+                { applicantId: application.applicantId },
+                { $set: { status: 'Registered', paymentStatus: 'No Payment', updatedAt: new Date() } }
+            );
+        }
+        await db.collection('audit_logs').insertOne({
+            action: 'APPLICATION_DELETED',
+            applicationId: String(applicationId),
+            applicantId: application.applicantId || null,
+            applicantName: application.applicantName || '',
+            deletedBy: req.user?.email || 'admin',
+            timestamp: new Date()
+        });
+
+        res.json({ success: true, message: 'Application deleted' });
+    } catch (error) {
+        console.error('Error deleting application:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 });
@@ -3889,7 +4088,7 @@ app.put('/api/users/notifications', async (req, res) => {
         const { uid, notifications } = req.body;
         if (!uid) return res.status(400).json({ success: false, message: 'uid is required' });
         
-        let application = await db.collection('applications').findOne({ uid: uid });
+        let application = await findApplicationForUser(uid);
         if (!application) {
             const user = await db.collection('users').findOne({ uid: uid });
             if (!user) return res.status(404).json({ success: false, message: 'User not found' });
@@ -3911,7 +4110,7 @@ app.put('/api/users/notifications', async (req, res) => {
             return res.json({ success: true, message: 'Application created and notifications updated' });
         }
         await db.collection('applications').updateOne(
-            { uid: uid },
+            { _id: application._id },
             { $set: { notifications: notifications || [], updatedAt: new Date() } }
         );
         res.json({ success: true, message: 'Notifications updated' });
@@ -3937,7 +4136,7 @@ app.get('/api/users/:uid/full', async (req, res) => {
         const { uid } = req.params;
         const user = await db.collection('users').findOne({ uid: uid });
         if (!user) return res.status(404).json({ success: false, message: 'User not found' });
-        const application = await db.collection('applications').findOne({ uid: uid });
+        const application = await findApplicationForUser(uid);
         if (application) {
             try {
                 await backfillLegacyOfficialReceipts([application]);
@@ -4159,7 +4358,7 @@ app.post('/api/users/documents', async (req, res) => {
         const user = await db.collection('users').findOne({ uid: uid });
         if (!user) return res.status(404).json({ success: false, message: 'User not found' });
         
-        let application = await db.collection('applications').findOne({ uid: uid });
+        let application = await findApplicationForUser(uid);
         if (!application) {
             const newApp = {
                 uid: uid, userId: uid, status: 'draft', progress: 0, currentStep: 'document_upload',
@@ -4182,12 +4381,13 @@ app.post('/api/users/documents', async (req, res) => {
         const docData = {
             fileId, fileName: fileName || 'Unknown', fileSize: fileSize || 0,
             fileType: fileType || 'application/octet-stream', fileUrl: fileUrl || '',
+            uploadedBy: 'applicant',
             status: status || 'pending_review', uploadedAt: uploadedAt || new Date().toISOString()
         };
         
         const updatePath = `documents.${docType}`;
         await db.collection('applications').updateOne(
-            { uid: uid },
+            { _id: application._id },
             {
                 $set: { [updatePath]: docData, updatedAt: new Date() },
                 $push: {
@@ -4212,11 +4412,8 @@ app.post('/api/users/documents/multiple', async (req, res) => {
         if (!uid || !docType || !document) return res.status(400).json({ success: false, message: 'Missing required fields' });
         
         const collection = db.collection('applications');
-        let application = await collection.findOne({ uid: uid });
-        if (!application) {
-            application = await collection.findOne({ userId: uid });
-            if (!application) return res.status(404).json({ success: false, message: 'Application not found for user' });
-        }
+        const application = await findApplicationForUser(uid);
+        if (!application) return res.status(404).json({ success: false, message: 'Application not found for user' });
         
         let currentDocs = application.documents || {};
         let existing = currentDocs[docType] || [];
@@ -4249,11 +4446,11 @@ app.post('/api/users/application', async (req, res) => {
         const appData = req.body;
         if (!appData.uid) return res.status(400).json({ success: false, message: 'uid is required' });
         
-        const existing = await db.collection('applications').findOne({ uid: appData.uid });
+        const existing = await findApplicationForUser(appData.uid);
         if (existing) {
             await db.collection('applications').updateOne(
-                { uid: appData.uid },
-                { $set: { ...appData, updatedAt: new Date() } }
+                { _id: existing._id },
+                { $set: { ...appData, uid: appData.uid, updatedAt: new Date() } }
             );
         } else {
             appData.createdAt = new Date();
@@ -4273,8 +4470,10 @@ app.put('/api/users/application/update', async (req, res) => {
         
         const updateData = { updatedAt: new Date() };
         if (applicationStages) updateData.applicationStages = applicationStages;
+        const application = await findApplicationForUser(uid);
+        if (!application) return res.status(404).json({ success: false, message: 'Application not found' });
         await db.collection('applications').updateOne(
-            { uid: uid },
+            { _id: application._id },
             { $set: updateData }
         );
         res.json({ success: true });
@@ -4348,7 +4547,7 @@ app.post('/api/users/payment-intent', async (req, res) => {
         const paymentMethod = settings.instructions.methods.find(item => item.id === paymentMethodId);
         if (!paymentMethod) return res.status(400).json({ success: false, message: 'Select a valid payment method' });
 
-        let application = await db.collection('applications').findOne({ uid });
+        let application = await findApplicationForUser(uid);
         if (!application) {
             const user = await db.collection('users').findOne({ uid });
             if (!user) return res.status(404).json({ success: false, message: 'User not found' });
@@ -6348,50 +6547,101 @@ app.get('/api/admin/agent-applicants/:applicantId', authenticateToken, async (re
 app.put('/api/admin/agent-applicants/:applicantId', authenticateToken, async (req, res) => {
     try {
         const { applicantId } = req.params;
-        const { status, applicationStage, paymentStatus, assignedCounselor } = req.body;
-        
+        const body = req.body || {};
+        const { status, applicationStage, paymentStatus, assignedCounselor } = body;
+
         const applicant = await db.collection('applicants').findOne({ applicantId: applicantId });
         if (!applicant) {
             return res.status(404).json({ success: false, message: 'Applicant not found' });
         }
-        
+
         const updateData = { updatedAt: new Date() };
+        ['fullName', 'phone', 'email', 'countryOfInterest', 'serviceRequested', 'dateOfBirth', 'nationality',
+            'currentCountry', 'educationLevel', 'highestQualification', 'workExperience', 'preferredDestination',
+            'programmeInterest', 'sourceOfLead', 'additionalInformation'].forEach(field => {
+            if (body[field] !== undefined) {
+                updateData[field] = field === 'email' ? String(body[field]).trim().toLowerCase() : body[field];
+            }
+        });
         if (status) updateData.status = status;
         if (applicationStage) updateData.applicationStage = applicationStage;
         if (paymentStatus) updateData.paymentStatus = paymentStatus;
         if (assignedCounselor !== undefined) updateData.assignedCounselor = assignedCounselor;
-        
+
         await db.collection('applicants').updateOne(
             { applicantId: applicantId },
             { $set: updateData }
         );
-        
-        // Update application status if changed
-        if (status) {
+
+        // Keep the user account and application in step with the edited applicant profile.
+        if (applicant.userId) {
+            const userUpdate = {};
+            if (updateData.fullName) userUpdate.name = updateData.fullName;
+            if (updateData.email) userUpdate.email = updateData.email;
+            if (updateData.phone) userUpdate.phone = updateData.phone;
+            if (Object.keys(userUpdate).length) {
+                userUpdate.updatedAt = new Date();
+                await db.collection('users').updateOne({ uid: applicant.userId }, { $set: userUpdate });
+            }
+        }
+        const application = await db.collection('applications').findOne({ applicantId: applicantId });
+        const profileUpdate = {};
+        if (updateData.fullName) {
+            profileUpdate.applicantName = updateData.fullName;
+            profileUpdate['personalInfo.name'] = updateData.fullName;
+        }
+        if (updateData.email) {
+            profileUpdate.email = updateData.email;
+            profileUpdate['personalInfo.email'] = updateData.email;
+        }
+        if (updateData.phone) profileUpdate['personalInfo.phone'] = updateData.phone;
+        if (application && Object.keys(profileUpdate).length) {
             await db.collection('applications').updateOne(
-                { applicantId: applicantId },
-                { 
-                    $set: { 
-                        status: status,
-                        stage: applicationStage || status,
-                        updatedAt: new Date()
-                    }
-                }
+                { _id: application._id },
+                { $set: { ...profileUpdate, updatedAt: new Date() } }
             );
         }
-        
+
+        // Map the applicant CRM status to the shared application workflow statuses.
+        const applicantToApplication = {
+            'Application Submitted': 'submitted',
+            'Admission Processing': 'admission',
+            'Visa Processing': 'visa_processing',
+            'Completed': 'approved',
+            'Rejected': 'rejected',
+            'Withdrawn': 'rejected'
+        };
+        const mappedStatus = normalizeApplicationStatus(applicationStage) || applicantToApplication[status] || null;
+        if (application && mappedStatus && application.status !== mappedStatus) {
+            const update = buildStatusUpdate(application, {
+                status: mappedStatus,
+                note: body.note || '',
+                actor: req.user?.email || 'admin',
+                notificationId: uuidv4()
+            });
+            if (update) {
+                await db.collection('applications').updateOne(
+                    { _id: application._id },
+                    {
+                        $set: { ...update.set, updatedAt: new Date() },
+                        $push: { timeline: update.timeline, notifications: update.notification }
+                    }
+                );
+            }
+        }
+
         // Log the action
         await db.collection('audit_logs').insertOne({
             action: 'APPLICANT_STATUS_UPDATED',
             agentId: applicant.agentId,
             applicantId: applicantId,
-            applicantName: applicant.fullName,
+            applicantName: updateData.fullName || applicant.fullName,
             oldStatus: applicant.status,
             newStatus: status || applicant.status,
             updatedBy: req.user?.email || 'admin',
             timestamp: new Date()
         });
-        
+
         res.json({ success: true, message: 'Applicant updated successfully' });
     } catch (error) {
         console.error('Error updating applicant:', error);

@@ -1539,6 +1539,21 @@
       { id: 'other_documents', name: 'Other Documents', icon: 'fa-folder', required: false, multiple: true }
     ];
     
+    const STATUS_LABELS = {
+      draft: 'Draft',
+      submitted: 'Submitted',
+      pending_review: 'Pending review',
+      under_review: 'Under review',
+      admission: 'Admission',
+      visa_processing: 'Visa processing',
+      approved: 'Visa approved',
+      rejected: 'Rejected'
+    };
+
+    function applicationStatusLabel(status) {
+      return STATUS_LABELS[status] || (status ? String(status).replace(/_/g, ' ') : 'Draft');
+    }
+
     const serviceFields = {
       study: [
         { id: 'programOfInterest', label: 'Course / Program of Interest', type: 'text', placeholder: 'e.g. Computer Science, MBA' },
@@ -1873,6 +1888,10 @@
           if (doc?.multiple && !Array.isArray(docs[key])) {
             docs[key] = docs[key] ? [docs[key]] : [];
           }
+          if (!doc?.multiple && Array.isArray(docs[key])) {
+            const files = docs[key].filter(entry => entry && entry.fileName);
+            docs[key] = files.length ? files[files.length - 1] : null;
+          }
         });
         
         allDocuments = docs;
@@ -1996,7 +2015,7 @@
       document.getElementById('progressPercent').textContent = progress + '%';
       document.getElementById('progressLabel').textContent = progress + '%';
       document.getElementById('mainProgress').style.width = progress + '%';
-      document.getElementById('appStatus').textContent = (appData.status || 'draft').toUpperCase();
+      document.getElementById('appStatus').textContent = applicationStatusLabel(appData.status || 'draft');
       
       document.getElementById('docsCompleted').textContent = uploadedDocs.length + '/6';
       document.getElementById('docBadge').textContent = uploadedDocs.length;
@@ -2007,7 +2026,8 @@
       
       const stepMap = { 
         'draft': 1, 'submitted': 2, 'document_upload': 2, 
-        'payment_pending': 3, 'under_review': 4, 'approved': 5, 'rejected': 2 
+        'pending_review': 3, 'payment_pending': 3, 'under_review': 4,
+        'admission': 4, 'visa_processing': 4, 'approved': 5, 'rejected': 2
       };
       const currentStep = stepMap[appData.status] || 1;
       
@@ -2022,8 +2042,11 @@
         'draft': ['Complete your profile information', 'Upload required documents', 'Submit your application'],
         'submitted': ['Wait for document verification', 'Complete payment', 'Prepare for interview'],
         'document_upload': ['Complete payment', 'Wait for document review', 'Prepare for interview'],
+        'pending_review': ['Wait for document review', 'Complete payment', 'Await decision'],
         'payment_pending': ['Wait for payment verification', 'Application review', 'Await decision'],
         'under_review': ['Application under review', 'Wait for final decision', 'Check notifications'],
+        'admission': ['Admission stage in progress', 'Prepare documents for the institution', 'Check notifications'],
+        'visa_processing': ['Visa processing in progress', 'Respond to any embassy requests', 'Check notifications'],
         'approved': ['🎉 Visa approved!', 'Prepare for travel', 'Contact us for relocation support'],
         'rejected': ['Application was not approved', 'Contact us for feedback', 'Consider reapplying']
       };

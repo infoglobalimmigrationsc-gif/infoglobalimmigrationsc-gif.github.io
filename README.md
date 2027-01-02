@@ -16,6 +16,10 @@
 - **Payment settings** in the admin dashboard controls payment methods, service package descriptions, prices, and installment milestones. The applicant dashboard reads these settings live; payment amounts and installment order are revalidated by the API.
 - Applicants select a package, its next available payment milestone, and a payment method before uploading proof. An admin confirmation records one official GISC receipt number per verified payment; applicants can print or save verified receipts from Payment Management.
 - Payments confirmed before digital receipts existed are issued their official GISC receipt automatically, and leftover pending payment records from the old confirmation flow are cleaned up so the admin payments list only offers approval for receipts that are actually awaiting verification.
+- **Applications** lets an admin move any application through the shared stages—Draft, Submitted, Pending review, Under review, Admission, Visa processing, Visa approved, or Rejected—with an optional note. Each change updates the applicant record, writes a timeline entry, and notifies the applicant (and their agent when there is one). The **Review** dialog shows applicant details, documents, and payments, lets the admin approve or reject each uploaded document, and can delete the application.
+- Applicants see the review outcome on their dashboard: document statuses update, notifications explain each decision, and status labels follow the stage wording. Document uploads made by an agent land in the same application the applicant sees.
+- Users created by an agent are linked to that agent (`agentId`, `agentName`, `accountSource: 'agent'`) and the **Users** list shows **Agent: …** for them and **Self-registered** for people who signed up themselves. Agent-created applications carry the applicant's `uid`, and older applications stored under `userId` are linked automatically when the user opens the portal, so their uploads and payments never split into duplicate applications.
+- Deleting a **User** also removes their applications and linked applicant record.
 
 The public homepage uses the Railway API configured in `js/homepage-content.js`. The API reads/writes homepage content and stores newsletter subscriptions and fraud reports in MongoDB. Its collections and indexes are initialized when the backend connects.
 
@@ -24,5 +28,5 @@ The public homepage uses the Railway API configured in `js/homepage-content.js`.
 Run the focused homepage, image, migration, and payment-settings tests with:
 
 ```sh
-node --test tests/site-content-validation.test.js tests/homepage-image-validation.test.js tests/site-content-migrations.test.js tests/payment-settings.test.js tests/payment-receipts.test.js
+node --test tests/site-content-validation.test.js tests/homepage-image-validation.test.js tests/site-content-migrations.test.js tests/payment-settings.test.js tests/payment-receipts.test.js tests/application-workflow.test.js
 ```

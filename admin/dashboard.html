@@ -846,8 +846,8 @@
                     <div class="debug-info" id="userDebugInfo"><span style="color: #ff0;">🔍 Debug: Loading users...</span></div>
                     <div class="table-wrapper">
                         <table class="admin-table">
-                            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Country</th><th>Status</th><th>Documents</th><th>Actions</th></tr></thead>
-                            <tbody id="usersTableBody"><tr><td colspan="7" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">Loading users...</td></tr></tbody>
+                            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Country</th><th>Registered By</th><th>Status</th><th>Documents</th><th>Actions</th></tr></thead>
+                            <tbody id="usersTableBody"><tr><td colspan="8" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">Loading users...</td></tr></tbody>
                         </table>
                     </div>
                 </div>
@@ -2037,6 +2037,25 @@
                     </div>
                     <div class="modal-footer">
                         <button class="btn btn-outline" id="closeViewDocumentsBtn">Close</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Application Review Modal -->
+            <div id="applicationReviewModal" class="glass-modal">
+                <div class="modal-content" style="max-width: 780px;">
+                    <div class="modal-header">
+                        <h2 id="applicationReviewTitle">Application Review</h2>
+                        <button class="modal-close" id="closeApplicationReviewModal">&times;</button>
+                    </div>
+                    <div class="modal-body" id="applicationReviewBody">
+                        <div style="text-align: center; padding: 20px;">
+                            <div class="spinner"></div>
+                            <p style="margin-top: 10px; color: #666;">Loading application...</p>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button class="btn btn-outline" id="closeApplicationReviewBtn">Close</button>
                     </div>
                 </div>
             </div>
@@ -3254,6 +3273,7 @@ If the applicant exists, use Manual Commission:
             const modal = document.getElementById('viewDocumentsModal');
             const body = document.getElementById('viewDocumentsBody');
             const title = document.getElementById('viewDocumentsTitle');
+            window.__docsApplicantId = applicantId;
             
             modal.classList.add('active');
             title.textContent = `Documents for ${applicantId}`;
@@ -3316,6 +3336,7 @@ If the applicant exists, use Manual Commission:
                 }
                 
                 const docs = application.documents;
+                const reviewAppId = String(application._id || application.id || '');
                 let docHtml = '';
                 let docCount = 0;
                 
@@ -3346,6 +3367,10 @@ If the applicant exists, use Manual Commission:
                                                 <a href="${item.fileUrl}" target="_blank" class="btn btn-sm btn-info" title="View"><i class="fas fa-eye"></i></a>
                                                 <a href="${item.fileUrl}" download class="btn btn-sm btn-primary" title="Download"><i class="fas fa-download"></i></a>
                                             ` : ''}
+                                            ${reviewAppId && item.fileId ? `
+                                                <button class="btn btn-sm btn-success" onclick="reviewApplicationDocument('${reviewAppId}', '${key}', '${item.fileId}', 'approved')" title="Approve document"><i class="fas fa-check"></i></button>
+                                                <button class="btn btn-sm btn-warning" onclick="reviewApplicationDocument('${reviewAppId}', '${key}', '${item.fileId}', 'rejected')" title="Reject document"><i class="fas fa-times"></i></button>
+                                            ` : ''}
                                             <button class="btn btn-sm btn-danger" onclick="deleteDocument('${applicantId}', '${item.fileId || ''}')" title="Delete"><i class="fas fa-trash"></i></button>
                                         </div>
                                     </div>
@@ -3375,6 +3400,10 @@ If the applicant exists, use Manual Commission:
                                     ${value.fileUrl ? `
                                         <a href="${value.fileUrl}" target="_blank" class="btn btn-sm btn-info" title="View"><i class="fas fa-eye"></i></a>
                                         <a href="${value.fileUrl}" download class="btn btn-sm btn-primary" title="Download"><i class="fas fa-download"></i></a>
+                                    ` : ''}
+                                    ${reviewAppId && value.fileId ? `
+                                        <button class="btn btn-sm btn-success" onclick="reviewApplicationDocument('${reviewAppId}', '${key}', '${value.fileId}', 'approved')" title="Approve document"><i class="fas fa-check"></i></button>
+                                        <button class="btn btn-sm btn-warning" onclick="reviewApplicationDocument('${reviewAppId}', '${key}', '${value.fileId}', 'rejected')" title="Reject document"><i class="fas fa-times"></i></button>
                                     ` : ''}
                                     <button class="btn btn-sm btn-danger" onclick="deleteDocument('${applicantId}', '${value.fileId || ''}')" title="Delete"><i class="fas fa-trash"></i></button>
                                 </div>
@@ -3802,6 +3831,19 @@ If the applicant exists, use Manual Commission:
         });
 
         // ============================================================
+        // APPLICATION REVIEW MODAL EVENTS
+        // ============================================================
+        document.getElementById('closeApplicationReviewModal').addEventListener('click', () => {
+            document.getElementById('applicationReviewModal').classList.remove('active');
+        });
+        document.getElementById('closeApplicationReviewBtn').addEventListener('click', () => {
+            document.getElementById('applicationReviewModal').classList.remove('active');
+        });
+        document.getElementById('applicationReviewModal').addEventListener('click', function(e) {
+            if (e.target === this) this.classList.remove('active');
+        });
+
+        // ============================================================
         // LOAD AGENT COMMISSIONS - UPDATED WITH EXACT CASE MATCHING
         // ============================================================
         async function loadAgentCommissions() {
@@ -4216,6 +4258,40 @@ If the applicant exists, use Manual Commission:
         // ============================================================
         // LOAD APPLICATIONS - FIXED TO SHOW APPLICANT/AGENT NAMES
         // ============================================================
+        const APPLICATION_STATUS_OPTIONS = [
+            { key: 'draft', label: 'Draft' },
+            { key: 'submitted', label: 'Submitted' },
+            { key: 'pending_review', label: 'Pending review' },
+            { key: 'under_review', label: 'Under review' },
+            { key: 'admission', label: 'Admission' },
+            { key: 'visa_processing', label: 'Visa processing' },
+            { key: 'approved', label: 'Visa approved' },
+            { key: 'rejected', label: 'Rejected' }
+        ];
+
+        function applicationStatusLabel(status) {
+            const match = APPLICATION_STATUS_OPTIONS.find(option => option.key === status);
+            return match ? match.label : (status ? String(status).replace(/_/g, ' ') : 'Draft');
+        }
+
+        function applicationStatusOptions(selected) {
+            const current = String(selected || 'draft').toLowerCase();
+            const known = APPLICATION_STATUS_OPTIONS.some(option => option.key === current);
+            const options = known ? APPLICATION_STATUS_OPTIONS : [...APPLICATION_STATUS_OPTIONS, { key: current, label: applicationStatusLabel(current) }];
+            return options.map(option =>
+                `<option value="${option.key}" ${option.key === current ? 'selected' : ''}>${option.label}</option>`
+            ).join('');
+        }
+
+        function applicationDocumentsList(documents) {
+            const entries = [];
+            Object.entries(documents || {}).forEach(([docType, value]) => {
+                const list = Array.isArray(value) ? value : (value ? [value] : []);
+                list.filter(item => item && item.fileName).forEach(item => entries.push({ docType, item }));
+            });
+            return entries;
+        }
+
         async function loadApplications() {
             const debugEl = document.getElementById('appDebugInfo');
             const container = document.getElementById('applicationsList');
@@ -4422,15 +4498,13 @@ If the applicant exists, use Manual Commission:
                                             <td><span class="status-badge status-${status}">${status.toUpperCase()}</span></td>
                                             <td><span class="payment-status-badge ${paymentStatus.toLowerCase().replace(/ /g, '_')}">${paymentStatus}</span></td>
                                             <td>
-                                                <button class="btn btn-sm btn-info" onclick="viewApplicationDetail('${app._id || app.id}')" title="View Full Details"><i class="fas fa-file-alt"></i></button>
-                                                <select onchange="updateApplicationStatus('${app._id || app.id}', this.value)" class="glass-input" style="width: auto; padding: 4px 8px; font-size: 0.7rem;">
-                                                    <option value="draft" ${status === 'draft' ? 'selected' : ''}>Draft</option>
-                                                    <option value="submitted" ${status === 'submitted' ? 'selected' : ''}>Submitted</option>
-                                                    <option value="pending_review" ${status === 'pending_review' ? 'selected' : ''}>Pending Review</option>
-                                                    <option value="under_review" ${status === 'under_review' ? 'selected' : ''}>Under Review</option>
-                                                    <option value="approved" ${status === 'approved' ? 'selected' : ''}>Approved</option>
-                                                    <option value="rejected" ${status === 'rejected' ? 'selected' : ''}>Rejected</option>
-                                                </select>
+                                                <div style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center;">
+                                                    <button class="btn btn-sm btn-info" onclick="viewApplicationDetail('${app._id || app.id}')" title="Review Application"><i class="fas fa-file-alt"></i></button>
+                                                    <select onchange="updateApplicationStatus('${app._id || app.id}', this.value)" class="glass-input" style="width: auto; padding: 4px 8px; font-size: 0.7rem;" title="Change application status">
+                                                        ${applicationStatusOptions(status)}
+                                                    </select>
+                                                    <button class="btn btn-sm btn-danger" onclick="deleteApplication('${app._id || app.id}')" title="Delete Application"><i class="fas fa-trash"></i></button>
+                                                </div>
                                             </td>
                                         </tr>
                                     `;
@@ -4449,65 +4523,214 @@ If the applicant exists, use Manual Commission:
         }
 
         // ============================================================
-        // VIEW APPLICATION DETAIL - FIXED TO SHOW ENRICHED DATA
+        // APPLICATION REVIEW MODAL (status, documents, delete)
         // ============================================================
+        function escapeReviewHtml(value) {
+            return String(value === undefined || value === null ? '' : value).replace(/[&<>"']/g, character => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[character]));
+        }
+
         window.viewApplicationDetail = async (appId) => {
+            const modal = document.getElementById('applicationReviewModal');
+            if (!modal) return;
+            modal.classList.add('active');
+            await renderApplicationReview(appId);
+        };
+
+        async function renderApplicationReview(appId) {
+            const body = document.getElementById('applicationReviewBody');
+            const title = document.getElementById('applicationReviewTitle');
+            if (!body) return;
+            body.innerHTML = '<div style="text-align: center; padding: 20px;"><div class="spinner"></div><p style="margin-top: 10px; color: #666;">Loading application...</p></div>';
             try {
                 const result = await apiFetch(`applications/${appId}`);
                 const appData = result.application;
-                
                 if (!appData) {
-                    showToast('Application not found', 'error');
+                    body.innerHTML = '<p style="color: #dc3545;">Application not found.</p>';
                     return;
                 }
-                
-                const docCount = Object.keys(appData?.documents || {}).length;
-                
-                let docsHtml = '';
-                if (docCount > 0) {
-                    docsHtml = Object.entries(appData.documents).map(([key, doc]) => {
-                        if (Array.isArray(doc)) {
-                            return doc.filter(d => d && d.fileName).map(d => `
-                                <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid #eee;">
-                                    <span><strong>${key.replace(/_/g, ' ').toUpperCase()}</strong> - ${d.fileName}</span>
-                                    <span class="status-badge status-${d.status || 'pending_review'}">${(d.status || 'pending_review').toUpperCase()}</span>
-                                    ${d.fileUrl ? `<a href="${d.fileUrl}" target="_blank" class="btn btn-sm btn-primary" style="font-size: 0.6rem;"><i class="fas fa-eye"></i> View</a>` : ''}
-                                </div>
-                            `).join('');
-                        } else if (doc && doc.fileName) {
-                            return `
-                                <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-bottom: 1px solid #eee;">
-                                    <span><strong>${key.replace(/_/g, ' ').toUpperCase()}</strong> - ${doc.fileName}</span>
-                                    <span class="status-badge status-${doc.status || 'pending_review'}">${(doc.status || 'pending_review').toUpperCase()}</span>
-                                    ${doc.fileUrl ? `<a href="${doc.fileUrl}" target="_blank" class="btn btn-sm btn-primary" style="font-size: 0.6rem;"><i class="fas fa-eye"></i> View</a>` : ''}
-                                </div>
-                            `;
-                        }
-                        return '';
-                    }).filter(Boolean).join('');
-                } else {
-                    docsHtml = '<p style="color: #999;">No documents uploaded</p>';
-                }
-                
-                // Get payment info
-                let paymentHtml = '';
-                if (appData.payments && appData.payments.length > 0) {
-                    paymentHtml = appData.payments.map(p => `
-                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; font-size: 0.85rem;">
-                            <span>$${(p.amount || 0).toFixed(2)} - ${p.description || 'Payment'}</span>
-                            <span class="status-badge status-${p.status || 'pending'}">${p.status || 'Pending'}</span>
-                            ${p.receiptUrl ? `<a href="${p.receiptUrl}" target="_blank" class="btn btn-sm btn-primary" style="font-size: 0.6rem;"><i class="fas fa-receipt"></i></a>` : ''}
+
+                let users = [], applicants = [], agents = [];
+                try { users = (await apiFetch('users')).users || []; } catch (e) {}
+                try { applicants = (await apiFetch('agent-applicants')).applicants || []; } catch (e) {}
+                try { agents = (await apiFetch('agents')).agents || []; } catch (e) {}
+
+                const appEmail = String(appData.email || (appData.personalInfo && appData.personalInfo.email) || '').toLowerCase();
+                const user = users.find(u => (appData.uid && (u.uid === appData.uid || u._id === appData.uid)) ||
+                    (appData.userId && (u.uid === appData.userId || u._id === appData.userId)) ||
+                    (appEmail && String(u.email || '').toLowerCase() === appEmail));
+                const applicant = applicants.find(a => (appData.applicantId && a.applicantId === appData.applicantId) ||
+                    (appData.userId && a.userId === appData.userId) ||
+                    (appEmail && String(a.email || '').toLowerCase() === appEmail));
+                const agentId = appData.agentId || (applicant && applicant.agentId) || null;
+                const agent = agentId ? agents.find(a => a.agentId === agentId) : null;
+
+                const name = appData.applicantName || (applicant && applicant.fullName) || (user && user.name) || (appData.personalInfo && appData.personalInfo.name) || 'Unknown applicant';
+                const email = appData.email || (applicant && applicant.email) || (user && user.email) || (appData.personalInfo && appData.personalInfo.email) || 'N/A';
+                const phone = appData.phone || (applicant && applicant.phone) || (user && user.phone) || (appData.personalInfo && appData.personalInfo.phone) || 'N/A';
+                const currentStatus = String(appData.status || 'draft').toLowerCase();
+                const status = currentStatus;
+                const docs = applicationDocumentsList(appData.documents);
+                const payments = Array.isArray(appData.payments) ? appData.payments : [];
+
+                title.textContent = `Review: ${name}`;
+
+                const detailRow = (label, value) => `
+                    <div style="display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eef1f5; font-size: 0.86rem;">
+                        <strong style="min-width: 130px; color: #555;">${label}</strong>
+                        <span style="color: #222;">${escapeReviewHtml(value)}</span>
+                    </div>`;
+
+                const docsHtml = docs.length === 0
+                    ? '<p style="color: #8a94a3; font-size: 0.85rem;">No documents uploaded yet.</p>'
+                    : docs.map(({ docType, item }) => {
+                        const docStatus = String(item.status || 'pending_review');
+                        const fileId = escapeReviewHtml(item.fileId || '');
+                        const safeDocType = escapeReviewHtml(docType);
+                        const uploadedAt = item.uploadedAt ? new Date(item.uploadedAt).toLocaleString() : 'N/A';
+                        const uploadedBy = item.uploadedBy ? ` • Uploaded by ${escapeReviewHtml(item.uploadedBy)}` : '';
+                        const canApprove = docStatus !== 'approved';
+                        const canReject = docStatus !== 'rejected';
+                        return `
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid #e8edf3; border-radius: 10px; margin-bottom: 8px; background: #fafbfd;">
+                            <div style="flex: 1; min-width: 180px;">
+                                <div style="font-weight: 600; font-size: 0.9rem; color: #20232a;">${escapeReviewHtml(docType.replace(/_/g, ' ').toUpperCase())}</div>
+                                <div style="font-size: 0.78rem; color: #667085;">${escapeReviewHtml(item.fileName || '')}</div>
+                                <div style="font-size: 0.7rem; color: #98a2b3;">${uploadedAt}${uploadedBy}${item.reviewNote ? ` • Note: ${escapeReviewHtml(item.reviewNote)}` : ''}</div>
+                            </div>
+                            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                                <span class="status-badge status-${escapeReviewHtml(docStatus)}">${escapeReviewHtml(docStatus.replace('_', ' ').toUpperCase())}</span>
+                                ${item.fileUrl ? `<a href="${escapeReviewHtml(item.fileUrl)}" target="_blank" class="btn btn-sm btn-info" title="View"><i class="fas fa-eye"></i></a>` : ''}
+                                ${item.fileUrl ? `<a href="${escapeReviewHtml(item.fileUrl)}" download class="btn btn-sm btn-primary" title="Download"><i class="fas fa-download"></i></a>` : ''}
+                                ${canApprove ? `<button type="button" class="btn btn-sm btn-success" title="Approve document" onclick="reviewApplicationDocument('${appId}', '${safeDocType}', '${fileId}', 'approved')"><i class="fas fa-check"></i> Approve</button>` : ''}
+                                ${canReject ? `<button type="button" class="btn btn-sm btn-danger" title="Reject document" onclick="reviewApplicationDocument('${appId}', '${safeDocType}', '${fileId}', 'rejected')"><i class="fas fa-times"></i> Reject</button>` : ''}
+                            </div>
+                        </div>`;
+                    }).join('');
+
+                const paymentsHtml = payments.length === 0
+                    ? '<p style="color: #8a94a3; font-size: 0.85rem;">No payments recorded.</p>'
+                    : payments.map(payment => `
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #eef1f5; font-size: 0.85rem;">
+                            <span style="color: #222;">$${Number(payment.amount || 0).toFixed(2)} — ${escapeReviewHtml(payment.description || 'Payment')}</span>
+                            <span style="display: flex; gap: 6px; align-items: center;">
+                                <span class="status-badge status-${escapeReviewHtml(payment.status || 'pending')}">${escapeReviewHtml(String(payment.status || 'pending').toUpperCase())}</span>
+                                ${payment.receiptUrl ? `<a href="${escapeReviewHtml(payment.receiptUrl)}" target="_blank" class="btn btn-sm btn-primary" style="font-size: 0.6rem;"><i class="fas fa-receipt"></i></a>` : ''}
+                            </span>
+                        </div>`).join('');
+
+                const finalized = ['approved', 'rejected'].includes(currentStatus);
+                body.innerHTML = `
+                    <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px;">
+                        <span class="status-badge status-${escapeReviewHtml(status)}" style="font-size: 0.75rem;">${escapeReviewHtml(applicationStatusLabel(currentStatus).toUpperCase())}</span>
+                        <span class="payment-status-badge ${escapeReviewHtml(String(appData.paymentStatus || 'no_payment').toLowerCase().replace(/ /g, '_'))}">${escapeReviewHtml(appData.paymentStatus || 'No Payment')}</span>
+                        <span style="color: #667085; font-size: 0.78rem;">${docs.length} document${docs.length === 1 ? '' : 's'}</span>
+                    </div>
+                    <div style="margin-bottom: 16px;">
+                        ${detailRow('Applicant', name)}
+                        ${detailRow('Email', email)}
+                        ${detailRow('Phone', phone)}
+                        ${detailRow('Applicant ID', appData.applicantId || (applicant && applicant.applicantId) || 'Self-registered')}
+                        ${detailRow('Registered by', agentId ? `Agent: ${(agent && agent.fullName) || appData.agentName || agentId}` : 'Self-registered')}
+                        ${detailRow('Service', appData.service || (appData.personalInfo && appData.personalInfo.serviceType) || 'N/A')}
+                    </div>
+
+                    <div style="border: 1px solid #e8edf3; border-radius: 12px; padding: 14px; margin-bottom: 16px; background: #fbfcfe;">
+                        <h4 style="margin: 0 0 10px; color: #20232a; font-size: 0.95rem;"><i class="fas fa-diagram-project"></i> Application status</h4>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                            <select id="reviewStatusSelect" style="padding: 8px 10px; border: 1px solid #d7dce3; border-radius: 7px; background: #fff; color: #20232a; font-size: 0.85rem;">
+                                ${applicationStatusOptions(currentStatus)}
+                            </select>
+                            <input id="reviewStatusNote" type="text" placeholder="Note shown to applicant (optional)" value="${escapeReviewHtml(appData.decisionNote || '')}"
+                                style="flex: 1; min-width: 190px; padding: 8px 10px; border: 1px solid #d7dce3; border-radius: 7px; background: #fff; color: #20232a; font-size: 0.85rem;">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="saveReviewStatus('${appId}')"><i class="fas fa-save"></i> Update status</button>
                         </div>
-                    `).join('');
-                } else {
-                    paymentHtml = '<p style="color: #999; font-size: 0.85rem;">No payments recorded</p>';
-                }
-                
-                alert(`📋 Application Details\n\nApplicant: ${appData.applicantName || 'Unknown'}\nApplicant ID: ${appData.applicantId || 'N/A'}\nEmail: ${appData.email || 'N/A'}\nAgent: ${appData.agentName || 'Unknown'}\nAgent ID: ${appData.agentId || 'N/A'}\nService: ${appData.service || 'N/A'}\nStatus: ${appData.status || 'draft'}\nPayment: ${appData.paymentStatus || 'No Payment'}\nDocuments: ${docCount}\n\n--- Documents ---\n${docsHtml.replace(/<[^>]*>/g, '')}\n\n--- Payments ---\n${paymentHtml.replace(/<[^>]*>/g, '')}`);
-                
+                        ${finalized ? `<p style="margin: 10px 0 0; font-size: 0.78rem; color: #667085;">This application is marked <strong>${escapeReviewHtml(applicationStatusLabel(currentStatus))}</strong>. You can still change the status above if a decision is reversed.</p>` : ''}
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                        <h4 style="margin: 0 0 10px; color: #20232a; font-size: 0.95rem;"><i class="fas fa-file-alt"></i> Documents</h4>
+                        ${docsHtml}
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                        <h4 style="margin: 0 0 10px; color: #20232a; font-size: 0.95rem;"><i class="fas fa-credit-card"></i> Payments</h4>
+                        ${paymentsHtml}
+                    </div>
+
+                    <div style="border-top: 1px dashed #e3e8ef; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <span style="font-size: 0.78rem; color: #98a2b3;">Deleting removes this application for the applicant and agent.</span>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="deleteApplication('${appId}')"><i class="fas fa-trash"></i> Delete application</button>
+                    </div>
+                `;
+                window.__reviewApplicationId = appId;
             } catch (error) {
-                console.error('Error viewing application:', error);
-                showToast('Error loading application details: ' + error.message, 'error');
+                console.error('Error loading application review:', error);
+                body.innerHTML = `<p style="color: #dc3545;">Could not load the application: ${escapeReviewHtml(error.message)}</p>`;
+            }
+        }
+
+        window.saveReviewStatus = async (appId) => {
+            const select = document.getElementById('reviewStatusSelect');
+            const noteInput = document.getElementById('reviewStatusNote');
+            if (!select) return;
+            const status = select.value;
+            const note = noteInput ? noteInput.value.trim() : '';
+            try {
+                const result = await apiFetch(`applications/${appId}`, { method: 'PUT', body: JSON.stringify({ status, note }) });
+                showToast(result.message || `Application marked ${applicationStatusLabel(status)}`, 'success');
+                await renderApplicationReview(appId);
+                loadApplications();
+                loadDashboardData();
+                loadAgentApplicants();
+                loadUsers();
+            } catch (error) {
+                console.error('Error updating status:', error);
+                showToast('Error updating status: ' + error.message, 'error');
+            }
+        };
+
+        window.reviewApplicationDocument = async (appId, docType, fileId, status) => {
+            let note = '';
+            if (status === 'rejected') {
+                note = prompt('Reason for rejecting this document (optional):');
+                if (note === null) return;
+            }
+            try {
+                const result = await apiFetch(`applications/${appId}/documents`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ docType, fileId, status, note })
+                });
+                showToast(result.message || 'Document updated', 'success');
+                if (document.getElementById('applicationReviewModal').classList.contains('active') && window.__reviewApplicationId === appId) {
+                    await renderApplicationReview(appId);
+                }
+                if (window.__docsApplicantId && document.getElementById('viewDocumentsModal').classList.contains('active')) {
+                    await viewApplicantDocuments(window.__docsApplicantId);
+                }
+                loadApplications();
+                loadAgentApplicants();
+            } catch (error) {
+                console.error('Error reviewing document:', error);
+                showToast('Error reviewing document: ' + error.message, 'error');
+            }
+        };
+
+        window.deleteApplication = async (appId) => {
+            if (!confirm('Delete this application permanently? The applicant will need to start again.')) return;
+            try {
+                await apiFetch(`applications/${appId}`, { method: 'DELETE' });
+                showToast('Application deleted', 'success');
+                const modal = document.getElementById('applicationReviewModal');
+                if (modal) modal.classList.remove('active');
+                loadApplications();
+                loadDashboardData();
+                loadAgentApplicants();
+                loadUsers();
+            } catch (error) {
+                console.error('Error deleting application:', error);
+                showToast('Error deleting application: ' + error.message, 'error');
             }
         };
 
@@ -5431,7 +5654,7 @@ window.deleteCommission = async (commissionId) => {
                 document.getElementById('userCountBadge').textContent = allUsers.length;
 
                 if (allUsers.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">No users found in database. Try "Sync from Firebase" or "Create Test User".</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">No users found in database. Try "Sync from Firebase" or "Create Test User".</td></tr>`;
                     return;
                 }
 
@@ -5441,6 +5664,7 @@ window.deleteCommission = async (commissionId) => {
                         <td>${user.email || 'No email'}</td>
                         <td>${user.phone || 'N/A'}</td>
                         <td>${user.countryOfInterest || 'N/A'}</td>
+                        <td>${user.agentId ? `<span class="status-badge status-approved" title="Registered by agent">Agent: ${user.agentName || user.agentId}</span>` : '<span style="color: rgba(255,255,255,0.55); font-size: 0.75rem;">Self-registered</span>'}</td>
                         <td><span class="status-badge status-${user.appStatus || 'draft'}">${(user.appStatus || 'No App').toUpperCase()}</span></td>
                         <td><span style="color: #17a2b8; font-weight: 600;">${user.documentCount || 0}</span>${user.documentCount > 0 ? `<span style="font-size: 0.6rem; color: rgba(255,255,255,0.3);"> docs</span>` : ''}</td>
                         <td>
@@ -5454,7 +5678,7 @@ window.deleteCommission = async (commissionId) => {
             } catch (error) {
                 console.error('Error loading users:', error);
                 debugEl.innerHTML = `<span style="color: #f00;">❌ Error: ${error.message}</span>`;
-                tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">Error loading users: ${error.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 30px; color: rgba(255,255,255,0.5);">Error loading users: ${error.message}</td></tr>`;
                 showToast('Error loading users', 'error');
             }
         }
@@ -5656,15 +5880,27 @@ window.deleteCommission = async (commissionId) => {
         // UPDATE APPLICATION STATUS
         // ============================================================
         window.updateApplicationStatus = async (appId, status) => {
+            let note = '';
+            if (status === 'rejected') {
+                note = prompt('Reason for rejecting this application (optional, shown to the applicant):');
+                if (note === null) { loadApplications(); return; }
+            } else if (status === 'approved') {
+                if (!confirm(`Mark this application as "${applicationStatusLabel(status)}"? The applicant will be notified.`)) { loadApplications(); return; }
+            }
             try {
-                await apiFetch(`applications/${appId}`, { method: 'PUT', body: JSON.stringify({ status }) });
-                showToast('Application status updated successfully!', 'success');
+                const result = await apiFetch(`applications/${appId}`, { method: 'PUT', body: JSON.stringify({ status, note }) });
+                showToast(result.message || 'Application status updated successfully!', 'success');
                 loadApplications();
                 loadDashboardData();
                 loadUsers();
+                loadAgentApplicants();
+                if (window.__reviewApplicationId === appId && document.getElementById('applicationReviewModal').classList.contains('active')) {
+                    renderApplicationReview(appId);
+                }
             } catch (error) {
                 console.error('Error updating status:', error);
-                showToast('Error updating status', 'error');
+                showToast('Error updating status: ' + error.message, 'error');
+                loadApplications();
             }
         };
 
@@ -7356,6 +7592,7 @@ window.reopenAgentConversation = async (conversationId) => {
                 document.getElementById('userDetailModal').classList.remove('active');
                 document.getElementById('sidebar').classList.remove('open'); 
                 document.getElementById('viewDocumentsModal').classList.remove('active');
+                document.getElementById('applicationReviewModal').classList.remove('active');
                 document.getElementById('editApplicantModal').classList.remove('active');
                 document.getElementById('resourceModal').classList.remove('active');
                 document.getElementById('viewResourceModal').classList.remove('active');
