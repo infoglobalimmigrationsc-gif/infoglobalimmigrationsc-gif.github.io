@@ -19,6 +19,17 @@ test('migrates legacy homepage content with editable hero art and partner logos'
     assert.equal(legacy.partners.items.some(partner => partner.name === 'Edvoy'), false);
 });
 
+test('adds default contact details to content saved before contact editing', () => {
+    const legacy = JSON.parse(JSON.stringify(defaults));
+    delete legacy.contact;
+
+    const migrated = migrateHomepageContent(legacy, defaults);
+
+    assert.equal(migrated.contact.officeTitle, 'Our Head Office');
+    assert.ok(migrated.contact.emails.some(entry => entry.email === 'admission.team@globalimmigrationsclr.com'));
+    assert.equal(migrated.contact.hours.length, 6);
+});
+
 test('preserves a custom legacy hero image when adding slideshow content', () => {
     const legacy = JSON.parse(JSON.stringify(defaults));
     legacy.hero.imageUrl = 'assets/custom-hero.webp';

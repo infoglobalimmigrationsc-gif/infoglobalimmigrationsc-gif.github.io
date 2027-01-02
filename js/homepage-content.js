@@ -630,6 +630,80 @@
         }
     }
 
+    function applyContact() {
+        const section = document.getElementById('contact');
+        if (!section || !content.contact) return;
+        const info = content.contact;
+        const container = section.querySelector('.container');
+        if (!container) return;
+
+        const title = sectionHeading(info.title, info.description);
+        const existingTitle = container.querySelector('.section-title');
+        if (existingTitle) existingTitle.replaceWith(title);
+        else container.prepend(title);
+
+        const column = container.querySelector('.contact-info');
+        if (!column) return;
+        column.replaceChildren();
+        column.append(element('h3', '', info.officeTitle));
+
+        const details = element('div', 'contact-details');
+        const addItem = (iconClass, lines) => {
+            if (!lines.length) return;
+            const item = element('div', 'contact-item');
+            const icon = element('div', 'contact-icon');
+            icon.append(element('i', iconClass));
+            const text = element('div', 'contact-text');
+            lines.forEach((line, index) => {
+                if (index) text.append(element('br'));
+                text.append(typeof line === 'string' ? document.createTextNode(line) : line);
+            });
+            item.append(icon, text);
+            details.append(item);
+        };
+
+        if (info.address) addItem('fas fa-map-marker-alt', [info.address]);
+        const phones = (info.phones || []).filter(Boolean);
+        if (phones.length) addItem('fas fa-phone-alt', phones);
+
+        const emailLines = (info.emails || []).reduce((lines, entry) => {
+            const address = String(entry && entry.email || '').trim();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) return lines;
+            const line = element('span');
+            const link = element('a', '', address);
+            link.href = `mailto:${address}`;
+            line.append(link);
+            const label = String(entry.label || '').trim();
+            if (label) line.append(document.createTextNode(` ( ${label} )`));
+            lines.push(line);
+            return lines;
+        }, []);
+        addItem('fas fa-envelope', emailLines);
+        column.append(details);
+
+        const hours = (info.hours || []).filter(row => row && (row.day || row.time));
+        if (hours.length) {
+            const block = element('div', 'office-hours');
+            block.append(element('h4', '', info.hoursTitle));
+            const table = element('table', 'hours-table');
+            hours.forEach(row => {
+                const tr = element('tr');
+                tr.append(element('td', '', row.day), element('td', '', row.time));
+                table.append(tr);
+            });
+            block.append(table);
+            column.append(block);
+        }
+
+        const actions = element('div', 'hero-buttons');
+        actions.style.cssText = 'justify-content: flex-start; margin-top: 30px;';
+        const officeUrl = safeLink(info.officeUrl);
+        if (officeUrl) actions.append(makeLink(officeUrl, info.officeLabel || 'Visit Our Office', 'btn btn-primary', true));
+        const whatsappUrl = safeLink(info.whatsappUrl);
+        if (whatsappUrl) actions.append(makeLink(whatsappUrl, info.whatsappLabel || 'Chat on WhatsApp', 'btn btn-outline', true));
+        if (actions.childElementCount) column.append(actions);
+    }
+
     async function subscribe(event) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -808,6 +882,7 @@
         applyProcessAndStories();
         applyFounderAndTeam();
         applyNewsletterAndFraud();
+        applyContact();
         reorderSections();
     }
 

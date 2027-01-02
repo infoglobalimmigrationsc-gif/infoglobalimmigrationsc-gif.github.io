@@ -81,6 +81,25 @@ test('supports optional university logo uploads and validates their URLs', () =>
     assert.throws(() => normalizeSiteContent(content), /HTTP or HTTPS/);
 });
 
+test('normalizes editable contact details and rejects invalid email addresses', () => {
+    const content = validContent();
+    content.contact.address = '  Monrovia Liberia  ';
+    content.contact.phones.push(' +231770000000 ');
+    content.contact.emails.push({ email: '  new.team@globalimmigrationsclr.com ', label: 'New team' });
+    content.contact.hours.push({ day: 'Sunday', time: 'Closed' });
+
+    const normalized = normalizeSiteContent(content);
+    assert.equal(normalized.contact.address, 'Monrovia Liberia');
+    assert.equal(normalized.contact.phones.length, 4);
+    assert.equal(normalized.contact.phones[3], '+231770000000');
+    assert.equal(normalized.contact.emails.length, 6);
+    assert.equal(normalized.contact.emails[5].email, 'new.team@globalimmigrationsclr.com');
+    assert.equal(normalized.contact.hours.length, 7);
+
+    content.contact.emails[0].email = 'not-an-email';
+    assert.throws(() => normalizeSiteContent(content), /valid email address/);
+});
+
 test('accepts existing saved content that predates optional photos', () => {
     const content = validContent();
     delete content.hero.imageUrl;

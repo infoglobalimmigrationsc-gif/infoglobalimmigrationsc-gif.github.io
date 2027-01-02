@@ -145,6 +145,33 @@
             title: 'Report suspected travel or immigration fraud',
             description: 'If you suspect a travel or visa scam, report it confidentially with the details and evidence you can safely provide.',
             disclaimer: 'Reports are reviewed confidentially. Please provide accurate information; do not submit material you are not authorized to share.'
+        },
+        contact: {
+            title: 'Contact Us',
+            description: 'Get in touch with our team for personalized immigration consultation',
+            officeTitle: 'Our Head Office',
+            address: 'Monrovia Liberia. P.O.BOX 1000',
+            phones: ['+231886590302', '+231770562292', '+231772876644'],
+            emails: [
+                { email: 'infoglobalimmigrationsc@gmail.com', label: 'FAST REPLY' },
+                { email: 'admission.team@globalimmigrationsclr.com', label: 'ADMISSION TEAM' },
+                { email: 'partnership.gisc@globalimmigrationsclr.com', label: 'PARTNERSHIP' },
+                { email: 'darlingtonftamba@globalimmigrationsclr.com', label: 'FOUNDER & CEO' },
+                { email: 'ceo@globalimmigrationsclr.com', label: 'REPLY WITHIN 1-2 BUSINESS DAYS' }
+            ],
+            hoursTitle: 'Office Hours',
+            hours: [
+                { day: 'Monday', time: '9:00 AM - 5:00 PM' },
+                { day: 'Tuesday', time: '9:00 AM - 5:00 PM' },
+                { day: 'Wednesday', time: '9:00 AM - 3:00 PM' },
+                { day: 'Thursday', time: '9:00 AM - 5:00 PM' },
+                { day: 'Friday', time: '9:00 AM - 5:00 PM' },
+                { day: 'Saturday', time: 'Emergency Only' }
+            ],
+            officeLabel: 'Visit Our Office',
+            officeUrl: 'https://www.google.com/maps/place/Monrovia,+Liberia',
+            whatsappLabel: 'Chat on WhatsApp',
+            whatsappUrl: 'https://wa.me/231886590302'
         }
     };
 });

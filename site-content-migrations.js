@@ -1,5 +1,8 @@
 function migrateHomepageContent(content, defaults) {
     const migrated = JSON.parse(JSON.stringify(content));
+    if (!migrated.contact || typeof migrated.contact !== 'object' || Array.isArray(migrated.contact)) {
+        migrated.contact = JSON.parse(JSON.stringify(defaults.contact));
+    }
     if (!migrated.hero.imageUrl) migrated.hero.imageUrl = defaults.hero.imageUrl;
     if (!Array.isArray(migrated.hero.images) || migrated.hero.images.length === 0) {
         const defaultSlide = defaults.hero.images && defaults.hero.images[0];

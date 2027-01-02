@@ -18,7 +18,11 @@
         founder: 'Founder message',
         team: 'Team members',
         newsletter: 'Newsletter',
-        fraud: 'Fraud reporting'
+        fraud: 'Fraud reporting',
+        contact: 'Contact section',
+        phones: 'Phone numbers',
+        emails: 'Email addresses',
+        hours: 'Office hours'
     };
     const listItemTemplates = {
         stats: { value: '', label: '' },
@@ -31,7 +35,9 @@
         steps: { title: '', description: '' },
         stories: { quote: '', name: '', detail: '', imageUrl: '' },
         team: { name: '', role: '', description: '', imageUrl: '' },
-        images: { imageUrl: '' }
+        images: { imageUrl: '' },
+        emails: { email: '', label: '' },
+        hours: { day: '', time: '' }
     };
 
     function api(path, options) {
@@ -369,7 +375,7 @@
     function renderHomepageField(value, path, key, parent) {
         if (Array.isArray(value)) {
             if (value.every(item => typeof item === 'string') &&
-                (value.length > 0 || ['paragraphs', 'visaTypes'].includes(key))) {
+                (value.length > 0 || ['paragraphs', 'visaTypes', 'phones'].includes(key))) {
                 const wrapper = make('label', 'homepage-editor-field');
                 const separator = key === 'paragraphs' ? '\n' : ', ';
                 wrapper.append(make('span', '', `${displayLabel(key)} (${key === 'paragraphs' ? 'one item per line' : 'comma-separated'})`));
@@ -415,7 +421,7 @@
                 const row = document.createElement('details');
                 row.className = 'homepage-editor-row';
                 const summaryKey = item && typeof item === 'object'
-                    ? ['title', 'name', 'label', 'value'].find(field => Object.prototype.hasOwnProperty.call(item, field))
+                    ? ['title', 'name', 'label', 'value', 'day'].find(field => Object.prototype.hasOwnProperty.call(item, field))
                     : null;
                 const fallbackTitle = `${isHeroImageList ? 'Image' : 'Item'} ${index + 1}`;
                 const title = summaryKey ? item[summaryKey] || fallbackTitle : fallbackTitle;
@@ -469,12 +475,12 @@
         const isLong = typeof value === 'string' &&
             (value.length > 150 || ['description', 'quote', 'paragraphs', 'disclaimer', 'offer'].includes(key));
         const input = isLong ? document.createElement('textarea') : document.createElement('input');
-        if (input.tagName === 'INPUT') input.type = /(?:url|imageUrl)$/i.test(key) ? 'url' : 'text';
+        if (input.tagName === 'INPUT') input.type = /(?:url|imageUrl)$/i.test(key) ? 'url' : key === 'email' ? 'email' : 'text';
         input.value = value === undefined || value === null ? '' : String(value);
         input.addEventListener('input', () => {
             setAtPath(path, input.value);
             if (isImageUrl) updateImagePreview();
-            if (['title', 'name', 'label', 'value'].includes(path[path.length - 1])) {
+            if (['title', 'name', 'label', 'value', 'day'].includes(path[path.length - 1])) {
                 const summary = wrapper.closest('.homepage-editor-row')?.querySelector('.homepage-editor-row-title');
                 if (summary) summary.textContent = input.value || `Item ${Number(path[path.length - 2]) + 1}`;
             }

@@ -33,6 +33,13 @@ function safeUrl(value, field) {
     return result;
 }
 
+function email(value, field) {
+    const result = text(value, field, 180);
+    if (!result) return '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(result)) invalid(field, 'must be a valid email address');
+    return result;
+}
+
 function object(value, field) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) invalid(field, 'must be an object');
     return value;
@@ -55,6 +62,7 @@ function rows(value, field, maxItems, schema) {
                 continue;
             }
             if (config.type === 'url') normalized[key] = safeUrl(row[key], name);
+            else if (config.type === 'email') normalized[key] = email(row[key], name);
             else if (config.type === 'list') normalized[key] = stringList(row[key], name, config.maxItems, config.maxLength);
             else normalized[key] = text(row[key], name, config.maxLength);
         }
@@ -196,7 +204,29 @@ function normalizeSiteContent(input) {
             role: { maxLength: 180 },
             description: { maxLength: 600 },
             imageUrl: { type: 'url', maxLength: 2048, optional: true }
-        })
+        }),
+        contact: {
+            ...group(source.contact, 'contact', {
+                title: { maxLength: 180 },
+                description: { maxLength: 600 },
+                officeTitle: { maxLength: 120 },
+                address: { maxLength: 300 },
+                hoursTitle: { maxLength: 120 },
+                officeLabel: { maxLength: 80 },
+                officeUrl: { type: 'url', maxLength: 2048 },
+                whatsappLabel: { maxLength: 80 },
+                whatsappUrl: { type: 'url', maxLength: 2048 }
+            }),
+            phones: stringList(source.contact && source.contact.phones, 'contact.phones', 8, 40),
+            emails: rows(source.contact && source.contact.emails, 'contact.emails', 12, {
+                email: { type: 'email', maxLength: 180 },
+                label: { maxLength: 80 }
+            }),
+            hours: rows(source.contact && source.contact.hours, 'contact.hours', 10, {
+                day: { maxLength: 40 },
+                time: { maxLength: 80 }
+            })
+        }
     };
 
     const byteLength = Buffer.byteLength(JSON.stringify(content), 'utf8');
